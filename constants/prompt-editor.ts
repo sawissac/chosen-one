@@ -66,3 +66,16 @@ export const NEW_PROMPT_TEMPLATE = "# New prompt\n\nDescribe the prompt here.";
 
 /** localStorage key for the persisted light/dark preference. */
 export const THEME_STORAGE_KEY = "chosen-theme";
+
+/** localStorage key for the persisted resizable-panel layout (left/center/right widths). */
+export const PANEL_LAYOUT_STORAGE_KEY = "chosen-panel-layout";
+
+/** localStorage key for the persisted active right-panel section. */
+export const RIGHT_SECTION_STORAGE_KEY = "chosen-right-section";
+
+/** Stable panel ids — used both for layout persistence and imperative resize. */
+export const PANEL_IDS = {
+  left: "pe-left",
+  center: "pe-center",
+  right: "pe-right",
+} as const;

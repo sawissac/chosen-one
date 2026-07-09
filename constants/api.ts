@@ -14,4 +14,11 @@ export const API = {
   connectionsByProject: (projectId: string) =>
     `/api/connections?projectId=${encodeURIComponent(projectId)}`,
   connection: (id: string) => `/api/connections/${id}`,
+
+  globalKeys: "/api/keys/global",
+  globalKey: (id: string) => `/api/keys/global/${id}`,
+  projectKeys: (projectId: string) => `/api/projects/${projectId}/keys`,
+
+  profile: "/api/profile",
 } as const;
+

@@ -1,5 +1,5 @@
 /**
- * RTK Query service for projects and prompts.
+ * RTK Query service for projects, prompts, and profile.
  *
  * Wraps the internal `/api/*` routes, unwrapping the `{ data }` envelope from
  * `app/api/api.ts` via `transformResponse`. Tag-based invalidation keeps the
@@ -13,10 +13,17 @@ import { API } from "@/constants/api";
 import type {
   ConnectionDTO,
   CreateConnectionInput,
+  CreateGlobalApiKeysInput,
   CreateProjectInput,
   CreatePromptInput,
+  GlobalApiKeysDTO,
+  ProfileDTO,
+  ProjectApiKeysDTO,
   ProjectDTO,
   PromptDTO,
+  UpdateGlobalApiKeysInput,
+  UpdateProfileInput,
+  UpdateProjectApiKeysInput,
   UpdateProjectInput,
   UpdatePromptInput,
 } from "@/types/prompt-editor";
@@ -31,7 +38,7 @@ const unwrap = <T>(response: Envelope<T>): T => response.data;
 export const promptApi = createApi({
   reducerPath: "promptApi",
   baseQuery: fetchBaseQuery({ baseUrl: "" }),
-  tagTypes: ["Project", "Prompt", "Connection"],
+  tagTypes: ["Project", "Prompt", "Connection", "GlobalApiKeys", "ProjectApiKeys", "Profile"],
   endpoints: (build) => ({
     /* Projects --------------------------------------------------------- */
     getProjects: build.query<ProjectDTO[], void>({
@@ -139,6 +146,82 @@ export const promptApi = createApi({
         { type: "Connection", id: `LIST-${projectId}` },
       ],
     }),
+
+    /* API Keys --------------------------------------------------------- */
+    /** Fetch all named global key sets. */
+    getGlobalApiKeys: build.query<GlobalApiKeysDTO[], void>({
+      query: () => API.globalKeys,
+      transformResponse: unwrap<GlobalApiKeysDTO[]>,
+      providesTags: (result) =>
+        result
+          ? [
+              ...result.map((k) => ({ type: "GlobalApiKeys" as const, id: k.id })),
+              { type: "GlobalApiKeys" as const, id: "LIST" },
+            ]
+          : [{ type: "GlobalApiKeys" as const, id: "LIST" }],
+    }),
+    /** Create a new named global key set. */
+    createGlobalApiKeys: build.mutation<GlobalApiKeysDTO, CreateGlobalApiKeysInput>({
+      query: (body) => ({ url: API.globalKeys, method: "POST", body }),
+      transformResponse: unwrap<GlobalApiKeysDTO>,
+      invalidatesTags: [{ type: "GlobalApiKeys", id: "LIST" }],
+    }),
+    /** Update an existing global key set. */
+    updateGlobalApiKeys: build.mutation<GlobalApiKeysDTO, UpdateGlobalApiKeysInput>({
+      query: ({ id, ...body }) => ({ url: API.globalKey(id), method: "PATCH", body }),
+      transformResponse: unwrap<GlobalApiKeysDTO>,
+      invalidatesTags: (_r, _e, { id }) => [
+        { type: "GlobalApiKeys", id },
+        { type: "GlobalApiKeys", id: "LIST" },
+      ],
+    }),
+    /** Delete a global key set (projects referencing it will have FK cleared). */
+    deleteGlobalApiKeys: build.mutation<{ id: string }, string>({
+      query: (id) => ({ url: API.globalKey(id), method: "DELETE" }),
+      transformResponse: unwrap<{ id: string }>,
+      invalidatesTags: (_r, _e, id) => [
+        { type: "GlobalApiKeys", id },
+        { type: "GlobalApiKeys", id: "LIST" },
+        // Also re-fetch all project keys since their resolved key may have changed.
+        "ProjectApiKeys",
+      ],
+    }),
+    /** Fetch the key selection for a project (includes the resolved GlobalApiKeys). */
+    getProjectApiKeys: build.query<ProjectApiKeysDTO | null, string>({
+      query: (projectId) => API.projectKeys(projectId),
+      transformResponse: unwrap<ProjectApiKeysDTO | null>,
+      providesTags: (_r, _e, projectId) => [{ type: "ProjectApiKeys", id: projectId }],
+    }),
+    /** Update the project's selected global key set. */
+    updateProjectApiKeys: build.mutation<ProjectApiKeysDTO, UpdateProjectApiKeysInput>({
+      query: ({ projectId, ...body }) => ({ url: API.projectKeys(projectId), method: "PATCH", body }),
+      transformResponse: unwrap<ProjectApiKeysDTO>,
+      invalidatesTags: (_r, _e, { projectId }) => [{ type: "ProjectApiKeys", id: projectId }],
+    }),
+    /** Fetch the list of available models, grouped by provider. */
+    getAvailableModels: build.query<
+      Record<"google" | "openrouter" | "ollama", { label: string; value: string }[]>,
+      string | null
+    >({
+      query: (projectId) => (projectId ? `/api/models?projectId=${projectId}` : "/api/models"),
+      transformResponse: unwrap<
+        Record<"google" | "openrouter" | "ollama", { label: string; value: string }[]>
+      >,
+    }),
+
+    /* Profile ---------------------------------------------------------- */
+    /** Fetch the singleton Profile (creates it if absent). */
+    getProfile: build.query<ProfileDTO, void>({
+      query: () => API.profile,
+      transformResponse: unwrap<ProfileDTO>,
+      providesTags: [{ type: "Profile", id: "singleton" }],
+    }),
+    /** Update the profile (e.g. save a new avatarSeed). */
+    updateProfile: build.mutation<ProfileDTO, UpdateProfileInput>({
+      query: (body) => ({ url: API.profile, method: "PATCH", body }),
+      transformResponse: unwrap<ProfileDTO>,
+      invalidatesTags: [{ type: "Profile", id: "singleton" }],
+    }),
   }),
 });
 
@@ -154,4 +237,13 @@ export const {
   useGetConnectionsQuery,
   useCreateConnectionMutation,
   useDeleteConnectionMutation,
+  useGetGlobalApiKeysQuery,
+  useCreateGlobalApiKeysMutation,
+  useUpdateGlobalApiKeysMutation,
+  useDeleteGlobalApiKeysMutation,
+  useGetProjectApiKeysQuery,
+  useUpdateProjectApiKeysMutation,
+  useGetAvailableModelsQuery,
+  useGetProfileQuery,
+  useUpdateProfileMutation,
 } = promptApi;

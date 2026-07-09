@@ -20,7 +20,6 @@ interface PromptEditorState {
   openTabs: string[];
   activeTabId: string | null;
   rightSection: RightSection;
-  chatMessages: ChatMessage[];
 }
 
 const initialState: PromptEditorState = {
@@ -28,7 +27,6 @@ const initialState: PromptEditorState = {
   openTabs: [],
   activeTabId: null,
   rightSection: "tabs",
-  chatMessages: [],
 };
 
 const promptEditorSlice = createSlice({
@@ -74,12 +72,6 @@ const promptEditorSlice = createSlice({
     setRightSection(state, action: PayloadAction<RightSection>) {
       state.rightSection = action.payload;
     },
-    addChatMessage(state, action: PayloadAction<ChatMessage>) {
-      state.chatMessages.push(action.payload);
-    },
-    clearChat(state) {
-      state.chatMessages = [];
-    },
   },
 });
 
@@ -90,8 +82,6 @@ export const {
   setActiveTab,
   closeTab,
   setRightSection,
-  addChatMessage,
-  clearChat,
 } = promptEditorSlice.actions;
 
 export const promptEditorReducer = promptEditorSlice.reducer;

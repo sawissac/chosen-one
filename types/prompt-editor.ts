@@ -14,6 +14,8 @@ export interface ProjectDTO {
   id: string;
   name: string;
   description: string | null;
+  selectedProvider: string | null;
+  selectedModel: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -59,6 +61,55 @@ export interface UpdateProjectInput {
   id: string;
   name?: string;
   description?: string | null;
+  selectedProvider?: string | null;
+  selectedModel?: string | null;
+}
+
+/** A named, reusable set of API keys as returned by `GET /api/keys/global`. */
+export interface GlobalApiKeysDTO {
+  id: string;
+  /** Human-readable label set by the user, e.g. "Personal Google". */
+  name: string;
+  google: string | null;
+  openRouter: string | null;
+  ollamaUrl: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Payload for creating a global key set (`POST /api/keys/global`). */
+export interface CreateGlobalApiKeysInput {
+  name: string;
+  google?: string | null;
+  openRouter?: string | null;
+  ollamaUrl?: string | null;
+}
+
+/** Payload for updating a global key set (`PATCH /api/keys/global/:id`). */
+export interface UpdateGlobalApiKeysInput {
+  id: string;
+  name?: string;
+  google?: string | null;
+  openRouter?: string | null;
+  ollamaUrl?: string | null;
+}
+
+/** Per-project key pointer as returned by `GET /api/projects/:id/keys`. */
+export interface ProjectApiKeysDTO {
+  id: string;
+  projectId: string;
+  /** The selected global key set (null = none selected). */
+  globalApiKeysId: string | null;
+  globalApiKeys: GlobalApiKeysDTO | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Payload for updating a project's key selection (`PATCH /api/projects/:id/keys`). */
+export interface UpdateProjectApiKeysInput {
+  projectId: string;
+  /** Pass null to clear the selection. */
+  globalApiKeysId: string | null;
 }
 
 /** Payload for creating a prompt (`POST /api/prompts`). */
@@ -121,3 +172,18 @@ export interface ChatMessage {
 
 /** Async lifecycle status for a slice of remote data. */
 export type RequestStatus = "idle" | "loading" | "succeeded" | "failed";
+
+/** The singleton profile row as returned by `GET /api/profile`. */
+export interface ProfileDTO {
+  id: string;
+  /** react-nice-avatar seed string — pass to genConfig(seed) to recreate the user avatar. */
+  avatarSeed: string | null;
+  /** react-nice-avatar seed string for the AI/bot avatar shown in chat bubbles. */
+  aiAvatarSeed: string | null;
+}
+
+/** Payload for updating the profile (`PATCH /api/profile`). */
+export interface UpdateProfileInput {
+  avatarSeed?: string | null;
+  aiAvatarSeed?: string | null;
+}

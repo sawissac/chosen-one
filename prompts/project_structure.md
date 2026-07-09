@@ -53,9 +53,21 @@ Rule: `page.tsx` is a thin shell that mounts one feature. No markup, no fetching
 ### Current routes
 
 - `app/layout.tsx` — root layout (Geist fonts + `app/globals.css`)
-- `app/page.tsx` — home page `/` (Next.js scaffold default, to be replaced by a feature shell)
-- `app/globals.css` — global Tailwind v4 stylesheet (moves to `styles/globals.css` once `styles/` exists)
+- `app/page.tsx` — home page `/`
+- `app/globals.css` — global Tailwind v4 stylesheet
 - `app/favicon.ico`
+- `app/api/api.ts` — shared `apiSuccess` / `apiError` helpers
+- `app/api/projects/route.ts` — project CRUD
+- `app/api/projects/[id]/route.ts` — single project PATCH/DELETE
+- `app/api/projects/[id]/keys/route.ts` — project key-set selection
+- `app/api/prompts/route.ts` — prompt list + create
+- `app/api/prompts/[id]/route.ts` — prompt PATCH/DELETE
+- `app/api/connections/route.ts` — connection list + create
+- `app/api/connections/[id]/route.ts` — connection DELETE
+- `app/api/keys/global/route.ts` — global key-set list + create
+- `app/api/keys/global/[id]/route.ts` — global key-set PATCH/DELETE
+- `app/api/chat/route.ts` — AI chat (resolves keys via ProjectApiKeys→GlobalApiKeys FK, non-streaming with thinking animation)
+- `app/api/profile/route.ts` — profile GET/PATCH (upserts and updates global profile config like avatar seeds)
 
 > **Example usage** (target convention, not yet present):
 >
@@ -88,7 +100,7 @@ See **@features.md** for the full feature-building rules.
   Entry `PromptEditor.tsx`, barrel `index.ts`, panels in `components/`
   (`ProjectPanel`, `FlowCanvas`, `PromptNode`, `CenterTabbar`, `CombinedView`,
   `InspectorPanel`, `PromptTabsSection`, `PromptEditorSection`,
-  `CombinedSection`, `ChatSection`, `ProjectFormDialog`).
+  `CombinedSection`, `ChatSection`, `ProjectFormDialog`, `ApiKeysDialog`).
 
 > **Example usage** (target convention):
 >
@@ -228,7 +240,9 @@ Rule: never hardcode route strings in JSX — use `Routes.X`. Use `.tsx` only wh
 
 ### Current constants
 
-None yet.
+- `constants/api.ts` — internal Next.js API route path helpers
+- `constants/ai-models.ts` — per-provider AI model lists and default model per provider
+- `constants/prompt-editor.ts` — right-panel section definitions
 
 ---
 

@@ -7,31 +7,31 @@
  * dispatch raw actions themselves. (Node positions and connections are server
  * data — see `usePrompts` and `useConnections`.)
  */
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 
+import {
+  loadRightSection,
+  saveRightSection,
+} from "@/lib/promptEditorPersistence";
 import { useAppDispatch, useAppSelector } from "@/stores/hooks";
 import {
-  addChatMessage,
-  clearChat,
   closeTab,
   openPromptTab,
   setActiveTab,
   setRightSection,
 } from "@/stores/slices/promptEditorSlice";
-import type { ChatMessage, RightSection } from "@/types/prompt-editor";
+import type { RightSection } from "@/types/prompt-editor";
 
 export function usePromptEditor() {
   const dispatch = useAppDispatch();
   const openTabs = useAppSelector((s) => s.promptEditor.openTabs);
   const activeTabId = useAppSelector((s) => s.promptEditor.activeTabId);
   const rightSection = useAppSelector((s) => s.promptEditor.rightSection);
-  const chatMessages = useAppSelector((s) => s.promptEditor.chatMessages);
 
   return {
     openTabs,
     activeTabId,
     rightSection,
-    chatMessages,
 
     openTab: useCallback((id: string) => dispatch(openPromptTab(id)), [dispatch]),
     setActive: useCallback(
@@ -40,13 +40,27 @@ export function usePromptEditor() {
     ),
     close: useCallback((id: string) => dispatch(closeTab(id)), [dispatch]),
     setSection: useCallback(
-      (section: RightSection) => dispatch(setRightSection(section)),
+      (section: RightSection) => {
+        saveRightSection(section);
+        dispatch(setRightSection(section));
+      },
       [dispatch],
     ),
-    sendChat: useCallback(
-      (message: ChatMessage) => dispatch(addChatMessage(message)),
-      [dispatch],
-    ),
-    resetChat: useCallback(() => dispatch(clearChat()), [dispatch]),
   };
+}
+
+/**
+ * Restore the persisted right-panel section once on client mount.
+ *
+ * Kept as a mount effect (not baked into the slice's initial state) so the
+ * server render and first client render both use the "tabs" default — the
+ * saved value is applied afterwards, avoiding a hydration mismatch. Call this
+ * exactly once, from the feature root.
+ */
+export function useRestoreRightSection() {
+  const dispatch = useAppDispatch();
+  useEffect(() => {
+    const saved = loadRightSection();
+    if (saved) dispatch(setRightSection(saved));
+  }, [dispatch]);
 }

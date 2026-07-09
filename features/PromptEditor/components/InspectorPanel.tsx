@@ -6,8 +6,15 @@
  * toggle. All three sections stay mounted (hidden when inactive) so unsaved
  * editor drafts and chat state survive switching.
  */
-import { GitMerge, ListTree, MessagesSquare, SquarePen } from "lucide-react";
+import { GitMerge, ListTree, MessagesSquare, SquarePen, Settings } from "lucide-react";
+import { useState } from "react";
 
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { ThemeToggle } from "@/components/customs/ThemeToggle";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -24,6 +31,8 @@ import { ChatSection } from "./ChatSection";
 import { CombinedSection } from "./CombinedSection";
 import { PromptEditorSection } from "./PromptEditorSection";
 import { PromptTabsSection } from "./PromptTabsSection";
+import { ApiKeysDialog } from "./ApiKeysDialog";
+import { AvatarPickerDialog } from "./AvatarPickerDialog";
 
 const SECTION_ICONS: Record<
   RightSection,
@@ -37,6 +46,14 @@ const SECTION_ICONS: Record<
 
 export function InspectorPanel({ projectId }: { projectId: string | null }) {
   const { rightSection, setSection } = usePromptEditor();
+  const [keysOpen, setKeysOpen] = useState(false);
+  const [keysScope, setKeysScope] = useState<"global" | "project">("global");
+  const [avatarOpen, setAvatarOpen] = useState(false);
+
+  const openKeys = (scope: "global" | "project") => {
+    setKeysScope(scope);
+    setKeysOpen(true);
+  };
 
   return (
     <div className="flex h-full bg-card">
@@ -90,9 +107,42 @@ export function InspectorPanel({ projectId }: { projectId: string | null }) {
 
         <div className="mt-auto flex flex-col items-center gap-1">
           <Separator className="my-1 w-6" />
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                aria-label="Settings"
+                className="relative flex size-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
+              >
+                <Settings className="size-4.5" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent side="left" align="end" className="w-48">
+              <DropdownMenuItem onClick={() => openKeys("global")}>
+                Global API Keys
+              </DropdownMenuItem>
+              <DropdownMenuItem 
+                disabled={!projectId}
+                onClick={() => openKeys("project")}
+              >
+                Project API Keys
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setAvatarOpen(true)}>
+                Avatar
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           <ThemeToggle />
         </div>
       </nav>
+
+      <ApiKeysDialog
+        open={keysOpen}
+        onOpenChange={setKeysOpen}
+        scope={keysScope}
+        projectId={projectId ?? undefined}
+      />
+      <AvatarPickerDialog open={avatarOpen} onOpenChange={setAvatarOpen} />
     </div>
   );
 }

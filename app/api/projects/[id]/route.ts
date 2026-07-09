@@ -21,13 +21,13 @@ export async function GET(_request: Request, { params }: { params: Params }) {
 }
 
 /**
- * PATCH /api/projects/[id] — update a project. Body: { name?, description? }.
+ * PATCH /api/projects/[id] — update a project. Body: { name?, description?, selectedProvider?, selectedModel? }.
  */
 export async function PATCH(request: Request, { params }: { params: Params }) {
   try {
     const { id } = await params;
     const body = await request.json();
-    const { name, description } = body ?? {};
+    const { name, description, selectedProvider, selectedModel } = body ?? {};
 
     if (name !== undefined && (typeof name !== "string" || name.trim().length === 0)) {
       return apiError("`name` must be a non-empty string");
@@ -38,6 +38,8 @@ export async function PATCH(request: Request, { params }: { params: Params }) {
       data: {
         ...(name !== undefined ? { name } : {}),
         ...(description !== undefined ? { description } : {}),
+        ...(selectedProvider !== undefined ? { selectedProvider: selectedProvider ?? null } : {}),
+        ...(selectedModel !== undefined ? { selectedModel: selectedModel ?? null } : {}),
       },
     });
     return apiSuccess(project);

@@ -22,6 +22,7 @@ import {
   type Edge,
   type EdgeChange,
   type Node,
+  type NodeChange,
   ReactFlow,
   ReactFlowProvider,
   useEdgesState,
@@ -61,7 +62,7 @@ export function FlowCanvas({ projectId }: { projectId: string | null }) {
 }
 
 function FlowCanvasInner({ projectId }: { projectId: string | null }) {
-  const { prompts, createPrompt, updatePosition, isCreating } =
+  const { prompts, createPrompt, updatePosition, deletePrompt, isCreating } =
     usePrompts(projectId);
   const { edges, connect, disconnect } = useConnections(projectId);
   const editor = usePromptEditor();
@@ -137,6 +138,21 @@ function FlowCanvasInner({ projectId }: { projectId: string | null }) {
     [connect],
   );
 
+  // Apply canvas node changes locally, then persist deletions (Backspace/Delete
+  // on a selected node) to the db. Without this the node only vanished from the
+  // canvas and reappeared on reload.
+  const onNodesChangeHandler = useCallback(
+    (changes: NodeChange<Node<PromptNodeData>>[]) => {
+      onNodesChange(changes);
+      changes.forEach((ch) => {
+        if (ch.type === "remove") {
+          deletePrompt(ch.id).catch(() => toast.error("Could not delete prompt"));
+        }
+      });
+    },
+    [onNodesChange, deletePrompt],
+  );
+
   const onEdgesChangeHandler = useCallback(
     (changes: EdgeChange[]) => {
       onEdgesChange(changes);
@@ -177,7 +193,7 @@ function FlowCanvasInner({ projectId }: { projectId: string | null }) {
             nodes={rfNodes}
             edges={rfEdges}
             nodeTypes={nodeTypes}
-            onNodesChange={onNodesChange}
+            onNodesChange={onNodesChangeHandler}
             onEdgesChange={onEdgesChangeHandler}
             onConnect={onConnect}
             onNodeClick={(_, node) => editor.openTab(node.id)}

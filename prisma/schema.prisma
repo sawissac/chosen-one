@@ -13,14 +13,17 @@ datasource db {
 }
 
 model Project {
-  id          String   @id @default(cuid())
-  name        String
-  description String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id               String   @id @default(cuid())
+  name             String
+  description      String?
+  selectedProvider String?
+  selectedModel    String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
   prompts     Prompt[]
   connections PromptConnection[]
+  apiKeys     ProjectApiKeys?
 
   @@map("projects")
 }
@@ -68,4 +71,53 @@ enum PromptRole {
   assistant
   system
   user
+}
+
+/// A named, reusable set of AI provider API keys.
+/// Multiple entries can exist; projects pick one by FK.
+model GlobalApiKeys {
+  id         String   @id @default(cuid())
+  /// Human-readable label, e.g. "Personal Google" or "Work OpenRouter"
+  name       String
+  google     String?
+  openRouter String?
+  ollamaUrl  String?
+
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  /// Projects that have selected this key set
+  projectKeys ProjectApiKeys[]
+
+  @@map("global_api_keys")
+}
+
+/// Per-project pointer to a GlobalApiKeys entry.
+/// A project inherits the selected global key set at chat time.
+model ProjectApiKeys {
+  id               String         @id @default(cuid())
+  projectId        String         @unique
+  project          Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  /// The chosen global key set (null = no key selected)
+  globalApiKeysId  String?
+  globalApiKeys    GlobalApiKeys? @relation(fields: [globalApiKeysId], references: [id], onDelete: SetNull)
+
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@map("project_api_keys")
+}
+
+/// Global singleton profile — stores user preferences such as the chosen avatar.
+/// Created automatically on first access (upsert). No auth FK; extend later if
+/// multi-user support is added.
+model Profile {
+  id           String  @id @default(cuid())
+  /// Seed string passed to react-nice-avatar's genConfig(seed) for the user avatar.
+  avatarSeed   String?
+  /// Seed string for the AI/bot avatar displayed in chat bubbles.
+  aiAvatarSeed String?
+
+  @@map("profiles")
 }

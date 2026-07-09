@@ -1,67 +1,256 @@
 "use client";
 
 /**
- * Right panel · "Chat" section. A conversation grounded on the currently active
- * prompt (or the combined chain). The assistant reply is a local stub — it
- * echoes context so the UI is fully interactive; wire it to a real model
- * endpoint later. Transcript lives in the editor slice (client-only).
+ * ChatSection — right-panel chat grounded on the combined prompt graph.
+ *
+ * Provider and model are selected via dropdowns. Available models are
+ * populated from `constants/ai-models.ts`; switching provider auto-selects
+ * the default model for that provider.
+ *
+ * The combined prompt (topologically sorted prompt graph) is injected as a
+ * system message on every chat request via `/api/chat`.
+ *
+ * Responses are fetched as plain JSON (no streaming). A thinking animation
+ * is displayed while the request is in-flight.
  */
 import { Bot, Eraser, SendHorizontal, User } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useMemo } from "react";
+import { toast } from "sonner";
+import NiceAvatar, { genConfig } from "react-nice-avatar";
 
 import { Markdown } from "@/components/customs/Markdown";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Textarea } from "@/components/ui/textarea";
-import { usePromptEditor } from "@/hooks/usePromptEditor";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useConnections } from "@/hooks/useConnections";
 import { usePrompts } from "@/hooks/usePrompts";
+import { useProjects } from "@/hooks/useProjects";
+import { combinePrompts } from "@/lib/prompt-graph";
+import { AI_MODELS, DEFAULT_MODEL } from "@/constants/ai-models";
 import { cn } from "@/lib/utils";
+import { Input } from "@/components/ui/input";
+import {
+  useGetAvailableModelsQuery,
+  useGetProfileQuery,
+} from "@/stores/services/promptApi";
 
 import { SectionHeader } from "./PromptTabsSection";
 
-/** Build a deterministic stub reply that reflects the grounded context. */
-function stubReply(message: string, context: string): string {
-  const preview = context
-    ? context.slice(0, 220) + (context.length > 220 ? "…" : "")
-    : "_No prompt is currently in focus._";
-  return `Here's a draft response using your prompt context:\n\n> ${preview}\n\n**You asked:** ${message}\n\n_(This is a local preview reply — connect a model to make it live.)_`;
+/** A single chat message stored locally. */
+interface ChatMessage {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
 }
 
+type Provider = "google" | "openrouter" | "ollama";
+
+/**
+ * Three animated dots that indicate the AI is thinking.
+ * Uses CSS animation so it works with `prefers-reduced-motion`.
+ */
+function ThinkingDots() {
+  return (
+    <span className="thinking-dots" aria-label="Thinking…" role="status">
+      <span />
+      <span />
+      <span />
+    </span>
+  );
+}
+
+/**
+ * Chat panel mounted inside the InspectorPanel.
+ *
+ * @param projectId - The currently active project (null when no project selected).
+ */
 export function ChatSection({ projectId }: { projectId: string | null }) {
-  const { chatMessages, sendChat, resetChat, activeTabId } = usePromptEditor();
   const { prompts } = usePrompts(projectId);
-  const [input, setInput] = useState("");
+  const { edges } = useConnections(projectId);
+  const { selectedProject, updateProject } = useProjects();
   const scrollBottomRef = useRef<HTMLDivElement>(null);
 
-  const activePrompt = activeTabId
-    ? (prompts.find((p) => p.id === activeTabId) ?? null)
-    : null;
-  const contextLabel = activePrompt?.title ?? "No prompt selected";
+  const [provider, setProvider] = useState<Provider>("google");
+  const [model, setModel] = useState<string>(DEFAULT_MODEL.google);
 
+  const { data: modelsList = AI_MODELS } = useGetAvailableModelsQuery(projectId);
+  const [searchQuery, setSearchQuery] = useState("");
+  const { data: profile } = useGetProfileQuery();
+
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [input, setInput] = useState("");
+
+  // Sync state when selected project changes
+  useEffect(() => {
+    if (selectedProject) {
+      const savedProvider = selectedProject.selectedProvider as Provider | null;
+      const savedModel = selectedProject.selectedModel;
+
+      if (savedProvider) {
+        setProvider(savedProvider);
+      } else {
+        setProvider("google");
+      }
+
+      if (savedModel) {
+        setModel(savedModel);
+      } else {
+        setModel(DEFAULT_MODEL[savedProvider || "google"]);
+      }
+    }
+  }, [projectId, selectedProject?.selectedProvider, selectedProject?.selectedModel]);
+
+  /** Auto-select the default model when the provider changes. */
+  const handleProviderChange = (next: Provider) => {
+    setProvider(next);
+    const list = modelsList[next] || [];
+    const defaultVal = DEFAULT_MODEL[next];
+    const exists = list.some((m) => m.value === defaultVal);
+    let nextModel = defaultVal;
+    if (exists) {
+      nextModel = defaultVal;
+    } else if (list.length > 0) {
+      nextModel = list[0].value;
+    }
+    setModel(nextModel);
+
+    if (projectId) {
+      updateProject({
+        id: projectId,
+        selectedProvider: next,
+        selectedModel: nextModel,
+      }).catch((err) => toast.error("Failed to save model selection"));
+    }
+  };
+
+  /** Sync provider when model changes */
+  const handleModelChange = (nextModel: string) => {
+    const nextProvider = (Object.keys(modelsList) as Provider[]).find((p) =>
+      modelsList[p]?.some((m) => m.value === nextModel)
+    );
+    if (nextProvider) {
+      setProvider(nextProvider);
+      setModel(nextModel);
+
+      if (projectId) {
+        updateProject({
+          id: projectId,
+          selectedProvider: nextProvider,
+          selectedModel: nextModel,
+        }).catch((err) => toast.error("Failed to save model selection"));
+      }
+    }
+  };
+
+  const filteredModels = useMemo(() => {
+    if (!searchQuery.trim()) return modelsList;
+
+    const query = searchQuery.toLowerCase().trim();
+    const result: Record<Provider, { label: string; value: string }[]> = {
+      google: [],
+      openrouter: [],
+      ollama: [],
+    };
+
+    (Object.keys(modelsList) as Provider[]).forEach((p) => {
+      if (modelsList[p]) {
+        result[p] = modelsList[p].filter(
+          (m) =>
+            m.value === model || // Always keep selected model in DOM to prevent Radix UI focus loss
+            m.label.toLowerCase().includes(query) ||
+            m.value.toLowerCase().includes(query) ||
+            p.toLowerCase().includes(query)
+        );
+      }
+    });
+
+    return result;
+  }, [modelsList, searchQuery, model]);
+
+  const hasFilteredResults = useMemo(() => {
+    return Object.values(filteredModels).some((list) => list.length > 0);
+  }, [filteredModels]);
+
+  const combined = useMemo(
+    () => combinePrompts(prompts, edges),
+    [prompts, edges],
+  );
+
+  const contextLabel = combined.text ? "Combined Prompt" : "No prompt context";
+
+  /** Auto-scroll to bottom whenever messages update or loading state changes. */
   useEffect(() => {
     scrollBottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [chatMessages.length]);
+  }, [messages.length, isLoading]);
 
-  const send = () => {
-    const text = input.trim();
-    if (!text) return;
+  const resetChat = () => setMessages([]);
 
-    const now = new Date().toISOString();
-    const context = activePrompt?.content ?? "";
+  /**
+   * Sends the user's message to /api/chat and appends the full JSON response
+   * as an assistant message. Displays a thinking animation while in-flight.
+   */
+  const handleSend = async () => {
+    if (!input.trim() || isLoading) return;
 
-    sendChat({
-      id: crypto.randomUUID(),
-      author: "user",
-      content: text,
-      createdAt: now,
-    });
-    sendChat({
-      id: crypto.randomUUID(),
-      author: "assistant",
-      content: stubReply(text, context),
-      createdAt: new Date().toISOString(),
-    });
+    const userText = input.trim();
     setInput("");
+
+    const userMessage: ChatMessage = {
+      id: crypto.randomUUID(),
+      role: "user",
+      text: userText,
+    };
+
+    setMessages((prev) => [...prev, userMessage]);
+    setIsLoading(true);
+
+    // Build the messages array the API expects (role + content pairs).
+    const apiMessages = [...messages, userMessage].map((m) => ({
+      role: m.role,
+      content: m.text,
+    }));
+
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          messages: apiMessages,
+          projectId,
+          provider,
+          model,
+          context: combined.text || undefined,
+        }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.error || "Chat request failed");
+      }
+
+      const assistantMessage: ChatMessage = {
+        id: crypto.randomUUID(),
+        role: "assistant",
+        text: data.text ?? "",
+      };
+
+      setMessages((prev) => [...prev, assistantMessage]);
+    } catch (err: any) {
+      toast.error(err.message || "An error occurred");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -72,78 +261,197 @@ export function ChatSection({ projectId }: { projectId: string | null }) {
           variant="ghost"
           className="h-7 gap-1 px-2 text-muted-foreground"
           onClick={resetChat}
-          disabled={chatMessages.length === 0}
+          disabled={messages.length === 0}
         >
           <Eraser className="size-4" />
           Clear
         </Button>
       </SectionHeader>
 
-      <div className="flex items-center gap-1.5 border-b bg-muted/40 px-3 py-1.5">
-        <span className="text-[11px] text-muted-foreground">Context:</span>
-        <span className="truncate text-[11px] font-medium">{contextLabel}</span>
+      {/* Context + provider/model selectors */}
+      <div className="flex flex-col gap-2 border-b bg-muted/40 px-3 py-2">
+        <div className="flex items-center gap-1.5">
+          <span className="text-[11px] text-muted-foreground">Context:</span>
+          <span className="truncate text-[11px] font-medium">{contextLabel}</span>
+        </div>
+
+        {/* Provider selector */}
+        <div className="flex gap-2">
+          <Select
+            value={provider}
+            onValueChange={(v) => handleProviderChange(v as Provider)}
+          >
+            <SelectTrigger className="h-8 w-[120px] text-xs" aria-label="AI provider">
+              <SelectValue placeholder="Provider" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="google">Google</SelectItem>
+              <SelectItem value="openrouter">OpenRouter</SelectItem>
+              <SelectItem value="ollama">Ollama</SelectItem>
+            </SelectContent>
+          </Select>
+
+          {/* Model selector — options change based on chosen provider */}
+          <Select
+            value={model}
+            onValueChange={handleModelChange}
+            onOpenChange={(open) => {
+              if (!open) setSearchQuery("");
+            }}
+          >
+            <SelectTrigger className="h-8 flex-1 text-xs" aria-label="AI model">
+              <SelectValue placeholder="Model" />
+            </SelectTrigger>
+            <SelectContent position="popper" className="w-[280px]">
+              <div
+                className="p-1.5 border-b sticky top-0 bg-popover z-10"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <Input
+                  placeholder="Search models..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyDown={(e) => e.stopPropagation()}
+                  onKeyUp={(e) => e.stopPropagation()}
+                  onKeyPress={(e) => e.stopPropagation()}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  className="h-7 text-xs"
+                />
+              </div>
+              {!hasFilteredResults ? (
+                <p className="p-4 text-center text-xs text-muted-foreground">
+                  No models found
+                </p>
+              ) : (
+                (Object.keys(filteredModels) as Provider[]).map((p) => {
+                  const list = filteredModels[p] || [];
+                  if (list.length === 0) return null;
+                  return (
+                    <SelectGroup key={p}>
+                      <SelectLabel className="capitalize font-semibold text-[10px] text-muted-foreground px-2 py-1 bg-muted/20">
+                        {p === "google" ? "Google" : p === "openrouter" ? "OpenRouter" : "Ollama"}
+                      </SelectLabel>
+                      {list.map((m) => (
+                        <SelectItem key={m.value} value={m.value}>
+                          <span className="font-medium">{m.label}</span>
+                          <span className="ml-1 text-[9px] text-muted-foreground uppercase bg-muted/60 px-1 py-0.2 rounded font-normal">
+                            {p === "google" ? "Google" : p === "openrouter" ? "OpenRouter" : "Ollama"}
+                          </span>
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  );
+                })
+              )}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
-      <ScrollArea className="flex-1">
+      {/* Message list — min-h-0 lets flex-1 shrink so content never overflows */}
+      <ScrollArea className="flex-1 min-h-0">
         <div className="flex flex-col gap-3 p-3">
-          {chatMessages.length === 0 ? (
+          {messages.length === 0 && !isLoading ? (
             <p className="px-2 py-10 text-center text-xs text-muted-foreground">
-              Ask something about the selected prompt to preview a response.
+              Ask something about your prompt chain.
             </p>
           ) : (
-            chatMessages.map((m) => (
-              <div
-                key={m.id}
-                className={cn(
-                  "flex gap-2 animate-in fade-in slide-in-from-bottom-1 duration-[--motion-duration-base]",
-                  m.author === "user" ? "flex-row-reverse" : "flex-row",
-                )}
-              >
+            <>
+              {messages.map((m) => (
                 <div
+                  key={m.id}
                   className={cn(
-                    "flex size-6 shrink-0 items-center justify-center rounded-full",
-                    m.author === "user"
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-muted text-muted-foreground",
+                    "flex gap-2 animate-in fade-in slide-in-from-bottom-1 duration-[--motion-duration-base]",
+                    m.role === "user" ? "flex-row-reverse" : "flex-row",
                   )}
                 >
-                  {m.author === "user" ? (
-                    <User className="size-3.5" />
-                  ) : (
-                    <Bot className="size-3.5" />
-                  )}
+                  {/* Avatar */}
+                  <div
+                    className={cn(
+                      "flex size-6 shrink-0 items-center justify-center rounded-full overflow-hidden",
+                      m.role === "user"
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-muted text-muted-foreground",
+                    )}
+                  >
+                    {m.role === "user" ? (
+                      profile?.avatarSeed ? (
+                        <NiceAvatar
+                          style={{ width: 24, height: 24 }}
+                          {...genConfig(profile.avatarSeed)}
+                        />
+                      ) : (
+                        <User className="size-3.5" />
+                      )
+                    ) : (
+                      profile?.aiAvatarSeed ? (
+                        <NiceAvatar
+                          style={{ width: 24, height: 24 }}
+                          {...genConfig(profile.aiAvatarSeed)}
+                        />
+                      ) : (
+                        <Bot className="size-3.5" />
+                      )
+                    )}
+                  </div>
+
+                  {/* Bubble */}
+                  <div
+                    className={cn(
+                      "max-w-[85%] rounded-lg px-3 py-2 text-sm",
+                      m.role === "user"
+                        ? "bg-primary text-primary-foreground"
+                        : "border bg-card",
+                    )}
+                  >
+                    {m.role === "user" ? (
+                      <span className="whitespace-pre-wrap break-words">{m.text}</span>
+                    ) : (
+                      <Markdown>{m.text}</Markdown>
+                    )}
+                  </div>
                 </div>
-                <div
-                  className={cn(
-                    "max-w-[85%] rounded-lg px-3 py-2 text-sm",
-                    m.author === "user"
-                      ? "bg-primary text-primary-foreground"
-                      : "border bg-card",
-                  )}
-                >
-                  {m.author === "user" ? (
-                    <span className="whitespace-pre-wrap break-words">
-                      {m.content}
-                    </span>
-                  ) : (
-                    <Markdown>{m.content}</Markdown>
-                  )}
+              ))}
+
+              {/* Thinking animation bubble */}
+              {isLoading && (
+                <div className="flex gap-2 animate-in fade-in slide-in-from-bottom-1 duration-[--motion-duration-base]">
+                  <div className="flex size-6 shrink-0 items-center justify-center rounded-full overflow-hidden bg-muted text-muted-foreground">
+                    {profile?.aiAvatarSeed ? (
+                      <NiceAvatar
+                        style={{ width: 24, height: 24 }}
+                        {...genConfig(profile.aiAvatarSeed)}
+                      />
+                    ) : (
+                      <Bot className="size-3.5" />
+                    )}
+                  </div>
+                  <div className="max-w-[85%] rounded-lg border bg-card px-3 py-2 text-sm">
+                    <ThinkingDots />
+                  </div>
                 </div>
-              </div>
-            ))
+              )}
+            </>
           )}
           <div ref={scrollBottomRef} />
         </div>
       </ScrollArea>
 
-      <div className="flex items-end gap-2 border-t p-3">
+      {/* Input area */}
+      <form
+        className="flex items-end gap-2 border-t p-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          handleSend();
+        }}
+      >
         <Textarea
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
-              send();
+              handleSend();
             }
           }}
           placeholder="Message…  (Enter to send)"
@@ -151,15 +459,15 @@ export function ChatSection({ projectId }: { projectId: string | null }) {
           className="max-h-32 min-h-9 resize-none"
         />
         <Button
+          type="submit"
           size="icon"
           className="size-9 shrink-0"
-          onClick={send}
-          disabled={!input.trim()}
+          disabled={!input.trim() || isLoading}
           aria-label="Send message"
         >
           <SendHorizontal className="size-4" />
         </Button>
-      </div>
+      </form>
     </div>
   );
 }

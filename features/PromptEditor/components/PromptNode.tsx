@@ -7,6 +7,12 @@
  * role badge + title header and a markdown preview of the content (clamped with
  * a fade so tall prompts stay compact — full text is edited in the right
  * panel). Left/right handles let nodes be wired into a combined chain.
+ *
+ * Visual style is "glass": a heavily rounded card with a translucent,
+ * backdrop-blurred/saturated surface so the canvas grid shows softly through.
+ * The card never sets `overflow-hidden` because the connection handles are
+ * positioned just outside its bounds and must not be clipped; the bottom fade
+ * mask instead rounds its own corners to match the card radius.
  */
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import { memo } from "react";
@@ -25,12 +31,15 @@ function PromptNodeComponent({ data, selected }: NodeProps) {
     <div
       style={{ maxWidth: NODE_MAX_WIDTH, minWidth: NODE_MIN_WIDTH }}
       className={cn(
-        "group relative w-max rounded-[--radius-lg] border bg-card text-card-foreground shadow-sm",
+        "group relative w-max rounded-[--radius-2xl] border text-card-foreground",
+        // Glass surface: translucent card tint blurred + saturated over the canvas.
+        "bg-card/70 backdrop-blur-md backdrop-saturate-150 supports-backdrop-filter:bg-card/60",
+        "shadow-lg shadow-black/5 dark:shadow-black/30",
         "transition-[border-color,box-shadow,transform] duration-[--motion-duration-fast] ease-[--motion-ease-standard]",
-        "hover:shadow-md",
+        "hover:shadow-xl",
         selected
-          ? "border-primary ring-2 ring-primary/30"
-          : "border-border hover:border-primary/40",
+          ? "border-primary/60 ring-2 ring-primary/30"
+          : "border-border/60 hover:border-primary/40",
         combined && !selected && "border-chart-2/50",
       )}
     >
@@ -41,7 +50,7 @@ function PromptNodeComponent({ data, selected }: NodeProps) {
         aria-label="Connect input"
       />
 
-      <div className="flex items-center gap-2 border-b px-3 py-2">
+      <div className="flex items-center gap-2 border-b border-border/50 px-3 py-2">
         <Badge
           variant="outline"
           className={cn("shrink-0 text-[10px] font-medium uppercase tracking-wide", roleMeta.badgeClass)}
@@ -55,8 +64,9 @@ function PromptNodeComponent({ data, selected }: NodeProps) {
         <Markdown className="pointer-events-none">
           {content || "_Empty prompt_"}
         </Markdown>
-        {/* Fade mask hinting there is more content below. */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-card to-transparent" />
+        {/* Fade mask hinting there is more content below. Rounds its own bottom
+            corners since the card can't clip (handles overflow its bounds). */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-8 rounded-b-[--radius-2xl] bg-linear-to-t from-card/80 to-transparent" />
       </div>
 
       <Handle
