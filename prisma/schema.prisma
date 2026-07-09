@@ -4,12 +4,17 @@
 // Get a free hosted Postgres database in seconds: `npx create-db`
 
 generator client {
-  provider = "prisma-client"
-  output   = "../lib/generated/prisma"
+  provider        = "prisma-client"
+  output          = "../lib/generated/prisma"
+  // `postgresqlExtensions` lets Prisma create the `vector` extension in both the
+  // real and shadow databases, so migrations that use `vector(768)` columns diff
+  // cleanly. Required by the RAG feature.
+  previewFeatures = ["postgresqlExtensions"]
 }
 
 datasource db {
-  provider = "postgresql"
+  provider   = "postgresql"
+  extensions = [vector]
 }
 
 model Project {
@@ -18,12 +23,20 @@ model Project {
   description      String?
   selectedProvider String?
   selectedModel    String?
+  /// Embedding provider used for this project's knowledge base ("ollama" | "google").
+  /// Pinned per project so every chunk lives in the same embedding space — cosine
+  /// similarity across different embedding spaces is meaningless.
+  embedProvider    String   @default("ollama")
+  /// Embedding model id. Must produce 768-dimension vectors (see EMBEDDING_DIMENSIONS).
+  embedModel       String   @default("nomic-embed-text")
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
-  prompts     Prompt[]
-  connections PromptConnection[]
-  apiKeys     ProjectApiKeys?
+  prompts        Prompt[]
+  connections    PromptConnection[]
+  apiKeys        ProjectApiKeys?
+  documents      Document[]
+  documentChunks DocumentChunk[]
 
   @@map("projects")
 }
@@ -71,6 +84,48 @@ enum PromptRole {
   assistant
   system
   user
+}
+
+/// A knowledge-base source document belonging to a project.
+/// Its text is split into DocumentChunk rows, each embedded into pgvector.
+model Document {
+  id         String   @id @default(cuid())
+  title      String
+  /// How the content arrived: "paste" or "upload". Informational only.
+  sourceType String   @default("paste")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  chunks DocumentChunk[]
+
+  @@index([projectId])
+  @@map("documents")
+}
+
+/// One embedded slice of a Document. `embedding` is a pgvector column and is
+/// therefore invisible to Prisma's typed client — it is written and queried
+/// exclusively through raw SQL (see lib/rag.ts).
+model DocumentChunk {
+  id         String   @id @default(cuid())
+  content    String
+  chunkIndex Int
+  /// 768-dim vector. Prisma cannot type pgvector columns, hence Unsupported.
+  embedding  Unsupported("vector(768)")?
+  createdAt  DateTime                    @default(now())
+
+  documentId String
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  /// Denormalized from Document so retrieval filters by project without a join.
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([documentId])
+  @@index([projectId])
+  @@map("document_chunks")
 }
 
 /// A named, reusable set of AI provider API keys.

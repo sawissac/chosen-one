@@ -1,6 +1,7 @@
 import { apiSuccess } from "@/app/api/api";
 import { prisma } from "@/lib/prisma";
 import { AI_MODELS } from "@/constants/ai-models";
+import { DEFAULT_OLLAMA_BASE_URL, ollamaNativeApiUrl } from "@/lib/embeddings";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -19,10 +20,12 @@ export async function GET(request: Request) {
       });
       const resolvedKeys = projectKeyRecord?.globalApiKeys ?? null;
 
-      // 1. Fetch Ollama models if ollamaUrl is configured (or fallback to localhost)
-      const ollamaUrl = resolvedKeys?.ollamaUrl ?? "http://localhost:11434/api";
+      // 1. Fetch Ollama models if ollamaUrl is configured (or fallback to localhost).
+      // Discovery lives on the native `/api` surface, not the OpenAI-compat `/v1`
+      // one the URL may be stored as, so re-derive it rather than appending.
+      const ollamaUrl = resolvedKeys?.ollamaUrl ?? DEFAULT_OLLAMA_BASE_URL;
       try {
-        const ollamaRes = await fetch(`${ollamaUrl.replace(/\/$/, "")}/tags`, {
+        const ollamaRes = await fetch(`${ollamaNativeApiUrl(ollamaUrl)}/tags`, {
           signal: AbortSignal.timeout(3000), // 3 seconds timeout
         });
         if (ollamaRes.ok) {

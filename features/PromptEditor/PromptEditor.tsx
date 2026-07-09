@@ -9,7 +9,12 @@
  * and inspector; each panel reads the rest of its state through the access
  * hooks in `hooks/`.
  */
-import { Sparkles, UserCircle2, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import {
+  Sparkles,
+  UserCircle2,
+  PanelLeftClose,
+  PanelLeftOpen,
+} from "lucide-react";
 import NiceAvatar, { genConfig } from "react-nice-avatar";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
@@ -29,7 +34,10 @@ import {
 import { PANEL_IDS } from "@/constants/prompt-editor";
 import { useProjects } from "@/hooks/useProjects";
 import { useRestoreRightSection } from "@/hooks/usePromptEditor";
-import { loadPanelLayout, savePanelLayout } from "@/lib/promptEditorPersistence";
+import {
+  loadPanelLayout,
+  savePanelLayout,
+} from "@/lib/promptEditorPersistence";
 import { useGetProfileQuery } from "@/stores/services/promptApi";
 
 import { FlowCanvas } from "./components/FlowCanvas";
@@ -58,11 +66,14 @@ export function PromptEditor() {
 
   // Persist widths after any real layout change. Guarded by `hydratedRef` so
   // neither the initial mount nor the restore above clobbers the saved value.
-  const handleLayoutChanged = useCallback((_layout: unknown, _meta: LayoutChangedMeta) => {
-    if (!hydratedRef.current) return;
-    const current = groupRef.current?.getLayout();
-    if (current) savePanelLayout(current);
-  }, []);
+  const handleLayoutChanged = useCallback(
+    (_layout: unknown, _meta: LayoutChangedMeta) => {
+      if (!hydratedRef.current) return;
+      const current = groupRef.current?.getLayout();
+      if (current) savePanelLayout(current);
+    },
+    [],
+  );
 
   const handleToggleLeft = () => {
     const panel = panelRef.current;
@@ -117,7 +128,7 @@ export function PromptEditor() {
           id={PANEL_IDS.right}
           defaultSize="28%"
           minSize="20%"
-          maxSize="42%"
+          maxSize="60%"
         >
           <InspectorPanel projectId={selectedProjectId} />
         </ResizablePanel>

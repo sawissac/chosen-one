@@ -27,6 +27,13 @@ import type {
   UpdateProjectInput,
   UpdatePromptInput,
 } from "@/types/prompt-editor";
+import type {
+  DocumentDTO,
+  DocumentDetailDTO,
+  IngestDocumentInput,
+  RetrieveChunksInput,
+  RetrievedChunkDTO,
+} from "@/types/rag";
 
 /** Server envelope shape: handlers respond with `{ data }`. */
 interface Envelope<T> {
@@ -38,7 +45,15 @@ const unwrap = <T>(response: Envelope<T>): T => response.data;
 export const promptApi = createApi({
   reducerPath: "promptApi",
   baseQuery: fetchBaseQuery({ baseUrl: "" }),
-  tagTypes: ["Project", "Prompt", "Connection", "GlobalApiKeys", "ProjectApiKeys", "Profile"],
+  tagTypes: [
+    "Project",
+    "Prompt",
+    "Connection",
+    "GlobalApiKeys",
+    "ProjectApiKeys",
+    "Profile",
+    "Document",
+  ],
   endpoints: (build) => ({
     /* Projects --------------------------------------------------------- */
     getProjects: build.query<ProjectDTO[], void>({
@@ -209,6 +224,54 @@ export const promptApi = createApi({
       >,
     }),
 
+    /* Knowledge base (RAG) --------------------------------------------- */
+    /** List a project's knowledge-base documents, each with its chunk count. */
+    getDocuments: build.query<DocumentDTO[], string>({
+      query: (projectId) => API.documentsByProject(projectId),
+      transformResponse: unwrap<DocumentDTO[]>,
+      providesTags: (result, _e, projectId) =>
+        result
+          ? [
+              ...result.map((d) => ({ type: "Document" as const, id: d.id })),
+              { type: "Document" as const, id: `LIST-${projectId}` },
+            ]
+          : [{ type: "Document" as const, id: `LIST-${projectId}` }],
+    }),
+    /** Fetch one document with its chunk text (no embeddings). */
+    getDocument: build.query<DocumentDetailDTO, string>({
+      query: (id) => API.document(id),
+      transformResponse: unwrap<DocumentDetailDTO>,
+      providesTags: (_r, _e, id) => [{ type: "Document", id }],
+    }),
+    /**
+     * Ingest a document: chunk, embed, and store. Slow — it calls the embedding
+     * provider before writing. Also invalidates the project, whose embedding
+     * provider becomes locked once chunks exist.
+     */
+    ingestDocument: build.mutation<DocumentDTO, IngestDocumentInput>({
+      query: (body) => ({ url: API.documents, method: "POST", body }),
+      transformResponse: unwrap<DocumentDTO>,
+      invalidatesTags: (_r, _e, { projectId }) => [
+        { type: "Document", id: `LIST-${projectId}` },
+        { type: "Project", id: projectId },
+      ],
+    }),
+    /** Delete a document; its chunks and embeddings cascade away. */
+    deleteDocument: build.mutation<{ id: string }, { id: string; projectId: string }>({
+      query: ({ id }) => ({ url: API.document(id), method: "DELETE" }),
+      transformResponse: unwrap<{ id: string }>,
+      invalidatesTags: (_r, _e, { id, projectId }) => [
+        { type: "Document", id },
+        { type: "Document", id: `LIST-${projectId}` },
+        { type: "Project", id: projectId },
+      ],
+    }),
+    /** Semantic search over a project's knowledge base. Not cached — a query is a one-shot. */
+    retrieveChunks: build.mutation<RetrievedChunkDTO[], RetrieveChunksInput>({
+      query: (body) => ({ url: API.ragRetrieve, method: "POST", body }),
+      transformResponse: unwrap<RetrievedChunkDTO[]>,
+    }),
+
     /* Profile ---------------------------------------------------------- */
     /** Fetch the singleton Profile (creates it if absent). */
     getProfile: build.query<ProfileDTO, void>({
@@ -244,6 +307,11 @@ export const {
   useGetProjectApiKeysQuery,
   useUpdateProjectApiKeysMutation,
   useGetAvailableModelsQuery,
+  useGetDocumentsQuery,
+  useGetDocumentQuery,
+  useIngestDocumentMutation,
+  useDeleteDocumentMutation,
+  useRetrieveChunksMutation,
   useGetProfileQuery,
   useUpdateProfileMutation,
 } = promptApi;

@@ -49,7 +49,7 @@ export function getRoleMeta(role: PromptRole) {
   return PROMPT_ROLES.find((r) => r.value === role) ?? PROMPT_ROLES[0];
 }
 
-/** The three sections of the right-hand mini sidebar, in rail order. */
+/** The sections of the right-hand mini sidebar, in rail order. */
 export const RIGHT_SECTIONS: ReadonlyArray<{
   value: RightSection;
   label: string;
@@ -58,8 +58,15 @@ export const RIGHT_SECTIONS: ReadonlyArray<{
   { value: "tabs", label: "Prompts", hint: "Open prompt tabs" },
   { value: "editor", label: "Editor", hint: "Edit prompt content" },
   { value: "combined", label: "Combined", hint: "Merged prompt of linked nodes" },
+  { value: "knowledge", label: "Knowledge", hint: "Knowledge base for retrieval" },
   { value: "chat", label: "Chat", hint: "Assistant conversation" },
 ];
+
+/** Default number of knowledge-base chunks retrieved per chat turn. */
+export const DEFAULT_RAG_TOP_K = 5;
+
+/** Accepted file extensions when uploading a knowledge-base document. */
+export const DOCUMENT_UPLOAD_ACCEPT = ".txt,.md,.markdown,text/plain,text/markdown";
 
 /** Content template used when creating a brand-new prompt. */
 export const NEW_PROMPT_TEMPLATE = "# New prompt\n\nDescribe the prompt here.";

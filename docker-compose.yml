@@ -1,6 +1,8 @@
 services:
   postgres:
-    image: postgres:15-alpine
+    # pgvector image (Postgres 15 + `vector` extension). Same PG15 data directory
+    # as postgres:15-alpine, so the existing postgres_data volume stays valid.
+    image: pgvector/pgvector:pg15
     container_name: chosen-one-postgres
     restart: unless-stopped
     environment:

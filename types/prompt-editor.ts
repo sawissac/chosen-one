@@ -16,6 +16,10 @@ export interface ProjectDTO {
   description: string | null;
   selectedProvider: string | null;
   selectedModel: string | null;
+  /** Embedding provider for this project's knowledge base ("ollama" | "google"). */
+  embedProvider: string;
+  /** Embedding model id. Must produce 768-dimension vectors. */
+  embedModel: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -63,6 +67,8 @@ export interface UpdateProjectInput {
   description?: string | null;
   selectedProvider?: string | null;
   selectedModel?: string | null;
+  embedProvider?: string;
+  embedModel?: string;
 }
 
 /** A named, reusable set of API keys as returned by `GET /api/keys/global`. */
@@ -157,7 +163,7 @@ export interface FlowEdgeState {
 }
 
 /** Which panel of the right-hand mini sidebar is active. */
-export type RightSection = "tabs" | "editor" | "combined" | "chat";
+export type RightSection = "tabs" | "editor" | "combined" | "chat" | "knowledge";
 
 /** Role of a chat message in the right-panel assistant conversation. */
 export type ChatAuthor = "user" | "assistant";

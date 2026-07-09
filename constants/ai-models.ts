@@ -13,10 +13,12 @@ export const AI_MODELS: Record<
     { label: "Gemini 1.5 Flash", value: "gemini-1.5-flash" },
     { label: "Gemini 1.5 Pro", value: "gemini-1.5-pro" },
   ],
+  // OpenRouter spells Anthropic version numbers with dots (`claude-sonnet-4.5`),
+  // not dashes. Validate new entries against https://openrouter.ai/api/v1/models.
   openrouter: [
-    { label: "Claude Sonnet 4.5", value: "anthropic/claude-sonnet-4-5" },
+    { label: "Claude Sonnet 4.5", value: "anthropic/claude-sonnet-4.5" },
     { label: "Claude Opus 4", value: "anthropic/claude-opus-4" },
-    { label: "Claude Haiku 3.5", value: "anthropic/claude-3-5-haiku" },
+    { label: "Claude Haiku 4.5", value: "anthropic/claude-haiku-4.5" },
     { label: "GPT-4o", value: "openai/gpt-4o" },
     { label: "GPT-4o Mini", value: "openai/gpt-4o-mini" },
     { label: "Llama 3.3 70B", value: "meta-llama/llama-3.3-70b-instruct" },
@@ -37,6 +39,34 @@ export const AI_MODELS: Record<
 /** Default model to use when switching provider. */
 export const DEFAULT_MODEL: Record<"google" | "openrouter" | "ollama", string> = {
   google: "gemini-2.5-flash",
-  openrouter: "anthropic/claude-sonnet-4-5",
+  openrouter: "anthropic/claude-sonnet-4.5",
   ollama: "llama3.2",
+} as const;
+
+/**
+ * Providers that can produce embeddings for the RAG knowledge base.
+ * OpenRouter is absent on purpose: the app reaches it through an OpenAI
+ * `baseURL` override, and OpenRouter does not serve an embeddings endpoint.
+ */
+export const EMBEDDING_PROVIDERS = ["ollama", "google"] as const;
+
+export type EmbeddingProvider = (typeof EMBEDDING_PROVIDERS)[number];
+
+/**
+ * Embedding models selectable per project.
+ *
+ * Every entry MUST yield 768-dimension vectors — that is the fixed width of the
+ * `document_chunks.embedding` pgvector column. Adding a model of another width
+ * requires a migration. (`gemini-embedding-001` natively returns 3072 dims; we
+ * request 768 via the `outputDimensionality` provider option in lib/embeddings.ts.)
+ */
+export const EMBEDDING_MODELS: Record<EmbeddingProvider, { label: string; value: string }[]> = {
+  ollama: [{ label: "Nomic Embed Text (768d)", value: "nomic-embed-text" }],
+  google: [{ label: "Gemini Embedding 001 (768d)", value: "gemini-embedding-001" }],
+} as const;
+
+/** Default embedding model to use when switching embedding provider. */
+export const DEFAULT_EMBEDDING_MODEL: Record<EmbeddingProvider, string> = {
+  ollama: "nomic-embed-text",
+  google: "gemini-embedding-001",
 } as const;

@@ -20,5 +20,12 @@ export const API = {
   projectKeys: (projectId: string) => `/api/projects/${projectId}/keys`,
 
   profile: "/api/profile",
+
+  /** RAG knowledge base. */
+  documents: "/api/rag/documents",
+  documentsByProject: (projectId: string) =>
+    `/api/rag/documents?projectId=${encodeURIComponent(projectId)}`,
+  document: (id: string) => `/api/rag/documents/${id}`,
+  ragRetrieve: "/api/rag/retrieve",
 } as const;
 

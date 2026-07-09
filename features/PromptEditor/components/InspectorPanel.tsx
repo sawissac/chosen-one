@@ -2,11 +2,18 @@
 
 /**
  * Right panel: a mini sidebar. A slim icon rail on the right edge switches
- * between the three sections (Prompts / Editor / Chat) and hosts the theme
- * toggle. All three sections stay mounted (hidden when inactive) so unsaved
- * editor drafts and chat state survive switching.
+ * between the sections (Prompts / Editor / Combined / Knowledge / Chat) and
+ * hosts the theme toggle. All sections stay mounted (hidden when inactive) so
+ * unsaved editor drafts and chat state survive switching.
  */
-import { GitMerge, ListTree, MessagesSquare, SquarePen, Settings } from "lucide-react";
+import {
+  BookText,
+  GitMerge,
+  ListTree,
+  MessagesSquare,
+  Settings,
+  SquarePen,
+} from "lucide-react";
 import { useState } from "react";
 
 import {
@@ -29,10 +36,12 @@ import type { RightSection } from "@/types/prompt-editor";
 
 import { ChatSection } from "./ChatSection";
 import { CombinedSection } from "./CombinedSection";
+import { KnowledgePanel } from "./KnowledgePanel";
 import { PromptEditorSection } from "./PromptEditorSection";
 import { PromptTabsSection } from "./PromptTabsSection";
 import { ApiKeysDialog } from "./ApiKeysDialog";
 import { AvatarPickerDialog } from "./AvatarPickerDialog";
+import { EmbeddingSettingsDialog } from "./EmbeddingSettingsDialog";
 
 const SECTION_ICONS: Record<
   RightSection,
@@ -41,6 +50,7 @@ const SECTION_ICONS: Record<
   tabs: ListTree,
   editor: SquarePen,
   combined: GitMerge,
+  knowledge: BookText,
   chat: MessagesSquare,
 };
 
@@ -49,6 +59,7 @@ export function InspectorPanel({ projectId }: { projectId: string | null }) {
   const [keysOpen, setKeysOpen] = useState(false);
   const [keysScope, setKeysScope] = useState<"global" | "project">("global");
   const [avatarOpen, setAvatarOpen] = useState(false);
+  const [embeddingOpen, setEmbeddingOpen] = useState(false);
 
   const openKeys = (scope: "global" | "project") => {
     setKeysScope(scope);
@@ -66,6 +77,9 @@ export function InspectorPanel({ projectId }: { projectId: string | null }) {
         </Pane>
         <Pane active={rightSection === "combined"}>
           <CombinedSection projectId={projectId} />
+        </Pane>
+        <Pane active={rightSection === "knowledge"}>
+          <KnowledgePanel projectId={projectId} />
         </Pane>
         <Pane active={rightSection === "chat"}>
           <ChatSection projectId={projectId} />
@@ -121,11 +135,17 @@ export function InspectorPanel({ projectId }: { projectId: string | null }) {
               <DropdownMenuItem onClick={() => openKeys("global")}>
                 Global API Keys
               </DropdownMenuItem>
-              <DropdownMenuItem 
+              <DropdownMenuItem
                 disabled={!projectId}
                 onClick={() => openKeys("project")}
               >
                 Project API Keys
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={!projectId}
+                onClick={() => setEmbeddingOpen(true)}
+              >
+                Embedding Settings
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => setAvatarOpen(true)}>
                 Avatar
@@ -143,6 +163,11 @@ export function InspectorPanel({ projectId }: { projectId: string | null }) {
         projectId={projectId ?? undefined}
       />
       <AvatarPickerDialog open={avatarOpen} onOpenChange={setAvatarOpen} />
+      <EmbeddingSettingsDialog
+        open={embeddingOpen}
+        onOpenChange={setEmbeddingOpen}
+        projectId={projectId}
+      />
     </div>
   );
 }

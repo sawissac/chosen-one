@@ -10,18 +10,29 @@
  * The combined prompt (topologically sorted prompt graph) is injected as a
  * system message on every chat request via `/api/chat`.
  *
+ * When Knowledge (RAG) is enabled, the server also embeds the latest user
+ * message, retrieves the most similar knowledge-base chunks, and prepends them
+ * to that system message. The chunks it used come back as `sources` and are
+ * rendered under the reply.
+ *
  * Responses are fetched as plain JSON (no streaming). A thinking animation
  * is displayed while the request is in-flight.
  */
-import { Bot, Eraser, SendHorizontal, User } from "lucide-react";
+import { Bot, BookText, Eraser, SendHorizontal, User } from "lucide-react";
 import { useEffect, useRef, useState, useMemo } from "react";
 import { toast } from "sonner";
 import NiceAvatar, { genConfig } from "react-nice-avatar";
 
 import { Markdown } from "@/components/customs/Markdown";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import {
   Select,
   SelectContent,
@@ -32,6 +43,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useConnections } from "@/hooks/useConnections";
+import { useDocuments } from "@/hooks/useDocuments";
 import { usePrompts } from "@/hooks/usePrompts";
 import { useProjects } from "@/hooks/useProjects";
 import { combinePrompts } from "@/lib/prompt-graph";
@@ -42,6 +54,7 @@ import {
   useGetAvailableModelsQuery,
   useGetProfileQuery,
 } from "@/stores/services/promptApi";
+import type { RetrievedChunkDTO } from "@/types/rag";
 
 import { SectionHeader } from "./PromptTabsSection";
 
@@ -50,6 +63,8 @@ interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   text: string;
+  /** Knowledge-base chunks the server injected to produce this reply. */
+  sources?: RetrievedChunkDTO[];
 }
 
 type Provider = "google" | "openrouter" | "ollama";
@@ -69,6 +84,37 @@ function ThinkingDots() {
 }
 
 /**
+ * Attribution for a RAG-grounded reply: the knowledge-base chunks the server
+ * injected into the system prompt, most similar first. Renders nothing when the
+ * reply was not grounded (retrieval off, or no chunks matched).
+ */
+function SourceList({ sources }: { sources?: RetrievedChunkDTO[] }) {
+  if (!sources || sources.length === 0) return null;
+
+  return (
+    <div className="flex flex-wrap items-center gap-1 animate-in fade-in duration-[--motion-duration-fast]">
+      <span className="text-[10px] text-muted-foreground">Sources:</span>
+      {sources.map((chunk) => (
+        <Tooltip key={chunk.id}>
+          <TooltipTrigger asChild>
+            <Badge variant="outline" className="cursor-default gap-1 text-[10px] font-normal">
+              <BookText className="size-2.5" />
+              <span className="max-w-32 truncate">{chunk.documentTitle}</span>
+              <span className="font-mono text-muted-foreground">
+                {chunk.similarity.toFixed(2)}
+              </span>
+            </Badge>
+          </TooltipTrigger>
+          <TooltipContent side="top" className="max-w-80">
+            <p className="line-clamp-6 text-xs">{chunk.content}</p>
+          </TooltipContent>
+        </Tooltip>
+      ))}
+    </div>
+  );
+}
+
+/**
  * Chat panel mounted inside the InspectorPanel.
  *
  * @param projectId - The currently active project (null when no project selected).
@@ -77,10 +123,13 @@ export function ChatSection({ projectId }: { projectId: string | null }) {
   const { prompts } = usePrompts(projectId);
   const { edges } = useConnections(projectId);
   const { selectedProject, updateProject } = useProjects();
+  const { hasKnowledgeBase, chunkCount } = useDocuments(projectId);
   const scrollBottomRef = useRef<HTMLDivElement>(null);
 
   const [provider, setProvider] = useState<Provider>("google");
   const [model, setModel] = useState<string>(DEFAULT_MODEL.google);
+  /** When on (and the project has chunks), the server augments the system prompt. */
+  const [useRag, setUseRag] = useState(true);
 
   const { data: modelsList = AI_MODELS } = useGetAvailableModelsQuery(projectId);
   const [searchQuery, setSearchQuery] = useState("");
@@ -188,6 +237,9 @@ export function ChatSection({ projectId }: { projectId: string | null }) {
 
   const contextLabel = combined.text ? "Combined Prompt" : "No prompt context";
 
+  /** Retrieval only runs when the user wants it AND there is something to retrieve. */
+  const ragActive = useRag && hasKnowledgeBase;
+
   /** Auto-scroll to bottom whenever messages update or loading state changes. */
   useEffect(() => {
     scrollBottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -230,6 +282,7 @@ export function ChatSection({ projectId }: { projectId: string | null }) {
           provider,
           model,
           context: combined.text || undefined,
+          useRag: useRag && hasKnowledgeBase,
         }),
       });
 
@@ -243,6 +296,7 @@ export function ChatSection({ projectId }: { projectId: string | null }) {
         id: crypto.randomUUID(),
         role: "assistant",
         text: data.text ?? "",
+        sources: data.sources ?? [],
       };
 
       setMessages((prev) => [...prev, assistantMessage]);
@@ -273,6 +327,34 @@ export function ChatSection({ projectId }: { projectId: string | null }) {
         <div className="flex items-center gap-1.5">
           <span className="text-[11px] text-muted-foreground">Context:</span>
           <span className="truncate text-[11px] font-medium">{contextLabel}</span>
+
+          {/* Knowledge-base retrieval toggle */}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                size="sm"
+                variant={ragActive ? "secondary" : "ghost"}
+                aria-pressed={ragActive}
+                disabled={!hasKnowledgeBase}
+                onClick={() => setUseRag((previous) => !previous)}
+                className={cn(
+                  "ml-auto h-6 shrink-0 gap-1 px-1.5 text-[10px] transition-colors duration-[--motion-duration-fast]",
+                  !ragActive && "text-muted-foreground",
+                )}
+              >
+                <BookText className="size-3" />
+                Knowledge
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">
+              {hasKnowledgeBase
+                ? ragActive
+                  ? `Retrieving from ${chunkCount} ${chunkCount === 1 ? "chunk" : "chunks"}`
+                  : "Knowledge retrieval off"
+                : "Add a document in the Knowledge panel first"}
+            </TooltipContent>
+          </Tooltip>
         </div>
 
         {/* Provider selector */}
@@ -396,19 +478,22 @@ export function ChatSection({ projectId }: { projectId: string | null }) {
                   </div>
 
                   {/* Bubble */}
-                  <div
-                    className={cn(
-                      "max-w-[85%] rounded-lg px-3 py-2 text-sm",
-                      m.role === "user"
-                        ? "bg-primary text-primary-foreground"
-                        : "border bg-card",
-                    )}
-                  >
-                    {m.role === "user" ? (
-                      <span className="whitespace-pre-wrap break-words">{m.text}</span>
-                    ) : (
-                      <Markdown>{m.text}</Markdown>
-                    )}
+                  <div className="flex max-w-[85%] flex-col gap-1.5">
+                    <div
+                      className={cn(
+                        "rounded-lg px-3 py-2 text-sm",
+                        m.role === "user"
+                          ? "bg-primary text-primary-foreground"
+                          : "border bg-card",
+                      )}
+                    >
+                      {m.role === "user" ? (
+                        <span className="whitespace-pre-wrap break-words">{m.text}</span>
+                      ) : (
+                        <Markdown>{m.text}</Markdown>
+                      )}
+                    </div>
+                    {m.role === "assistant" ? <SourceList sources={m.sources} /> : null}
                   </div>
                 </div>
               ))}

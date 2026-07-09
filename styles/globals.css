@@ -49,38 +49,41 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  /* Light theme. Surfaces step up in lightness (bg < sidebar < muted < card) so
+     panels read as elevation instead of one flat sheet of white. Foreground pairs
+     are all >= 4.5:1; --input and --ring clear the 3:1 non-text bar (WCAG 1.4.11). */
+  --background: oklch(0.985 0.002 247);
+  --foreground: oklch(0.21 0.006 258);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: oklch(0.21 0.006 258);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.21 0.006 258);
+  --primary: oklch(0.24 0.008 258);
   --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
+  --secondary: oklch(0.96 0.003 247);
+  --secondary-foreground: oklch(0.24 0.008 258);
+  --muted: oklch(0.96 0.003 247);
+  --muted-foreground: oklch(0.48 0.01 258);
+  --accent: oklch(0.955 0.004 247);
+  --accent-foreground: oklch(0.24 0.008 258);
+  --destructive: oklch(0.52 0.21 27.3);
+  --border: oklch(0.872 0.005 258);
+  --input: oklch(0.664 0.006 258);
+  --ring: oklch(0.55 0.02 258);
+  --chart-1: oklch(0.58 0.2 41.116);
+  --chart-2: oklch(0.52 0.11 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
+  --chart-4: oklch(0.66 0.16 84.429);
+  --chart-5: oklch(0.62 0.17 70.08);
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar: oklch(0.972 0.003 247);
+  --sidebar-foreground: oklch(0.21 0.006 258);
+  --sidebar-primary: oklch(0.24 0.008 258);
   --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --sidebar-accent: oklch(0.94 0.005 247);
+  --sidebar-accent-foreground: oklch(0.24 0.008 258);
+  --sidebar-border: oklch(0.872 0.005 258);
+  --sidebar-ring: oklch(0.55 0.02 258);
 
   /* Motion tokens — interaction-animation-requirements.md §2. Reference these,
      never hardcode durations/eases. Enter = standard ease; exit = accelerate + ~30% shorter. */
@@ -169,7 +172,7 @@
   width: 10px;
   height: 10px;
   border-radius: 9999px;
-  background: var(--background);
+  background: var(--card);
   border: 1.5px solid var(--muted-foreground);
   transition: border-color var(--motion-duration-fast) var(--motion-ease-standard),
     background var(--motion-duration-fast) var(--motion-ease-standard);

@@ -66,8 +66,11 @@ Rule: `page.tsx` is a thin shell that mounts one feature. No markup, no fetching
 - `app/api/connections/[id]/route.ts` — connection DELETE
 - `app/api/keys/global/route.ts` — global key-set list + create
 - `app/api/keys/global/[id]/route.ts` — global key-set PATCH/DELETE
-- `app/api/chat/route.ts` — AI chat (resolves keys via ProjectApiKeys→GlobalApiKeys FK, non-streaming with thinking animation)
+- `app/api/chat/route.ts` — AI chat (resolves keys via ProjectApiKeys→GlobalApiKeys FK, non-streaming with thinking animation; injects retrieved knowledge-base chunks into the system prompt when `useRag`)
 - `app/api/profile/route.ts` — profile GET/PATCH (upserts and updates global profile config like avatar seeds)
+- `app/api/rag/documents/route.ts` — knowledge-base document list + ingest (chunk → embed → pgvector)
+- `app/api/rag/documents/[id]/route.ts` — document GET (with chunks) / DELETE (cascades to chunks)
+- `app/api/rag/retrieve/route.ts` — semantic search over a project's knowledge base
 
 > **Example usage** (target convention, not yet present):
 >
@@ -185,7 +188,12 @@ Rule: feature-only hooks stay inside feature folder, not here. Query/mutation ho
 
 ### Current hooks
 
-None yet.
+- `hooks/usePromptEditor.ts` — right-panel section + editor UI state
+- `hooks/useProjects.ts` — project list + selection + CRUD
+- `hooks/usePrompts.ts` — prompts of a project (+ canvas sync)
+- `hooks/useConnections.ts` — prompt-graph edges
+- `hooks/useDocuments.ts` — RAG knowledge base (list / ingest / delete / retrieve)
+- `hooks/useTheme.ts` — light/dark preference
 
 > **Example usage** (target convention):
 >
@@ -207,7 +215,14 @@ Rule: no React imports unless wrapper hook. No business logic.
 
 ### Current lib
 
-None yet.
+- `lib/utils.ts` — `cn()` class-merge util
+- `lib/prisma.ts` — Prisma client singleton (pg driver adapter)
+- `lib/prompt-graph.ts` — `combinePrompts()` topological merge of the prompt graph
+- `lib/promptEditorPersistence.ts` — localStorage panel-layout persistence
+- `lib/errors.ts` — `HttpError` / `RagError` + `getApiErrorMessage()` (no deps; imported by `app/api/api.ts`)
+- `lib/chunking.ts` — `chunkText()` overlapping text splitter for RAG
+- `lib/embeddings.ts` — embedding provider resolution (Ollama / Google, 768-dim) + batched `embedDocuments` / `embedQuery`
+- `lib/rag.ts` — RAG core: `ingestDocument()`, `retrieveChunks()`, `augmentSystemPrompt()`. Owns all raw SQL touching the pgvector column.
 
 ---
 
