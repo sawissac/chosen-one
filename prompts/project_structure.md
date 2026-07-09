@@ -1,6 +1,6 @@
 # Project Structure — File Placement Rules
 
-Last updated: 2026-07-08
+Last updated: 2026-07-09
 
 Where each file type lives. Next.js 16 App Router + TypeScript + Tailwind v4.
 
@@ -84,7 +84,11 @@ See **@features.md** for the full feature-building rules.
 
 ### Current features
 
-None yet.
+- `PromptEditor/` — orchestrator feature (three-panel node-based prompt editor).
+  Entry `PromptEditor.tsx`, barrel `index.ts`, panels in `components/`
+  (`ProjectPanel`, `FlowCanvas`, `PromptNode`, `CenterTabbar`, `CombinedView`,
+  `InspectorPanel`, `PromptTabsSection`, `PromptEditorSection`,
+  `CombinedSection`, `ChatSection`, `ProjectFormDialog`).
 
 > **Example usage** (target convention):
 >

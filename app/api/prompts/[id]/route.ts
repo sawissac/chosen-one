@@ -27,7 +27,7 @@ export async function PATCH(request: Request, { params }: { params: Params }) {
   try {
     const { id } = await params;
     const body = await request.json();
-    const { title, content, role } = body ?? {};
+    const { title, content, role, posX, posY } = body ?? {};
 
     if (title !== undefined && (typeof title !== "string" || title.trim().length === 0)) {
       return apiError("`title` must be a non-empty string");
@@ -38,6 +38,12 @@ export async function PATCH(request: Request, { params }: { params: Params }) {
     if (role !== undefined && !VALID_ROLES.includes(role)) {
       return apiError(`\`role\` must be one of: ${VALID_ROLES.join(", ")}`);
     }
+    if (posX !== undefined && typeof posX !== "number") {
+      return apiError("`posX` must be a number");
+    }
+    if (posY !== undefined && typeof posY !== "number") {
+      return apiError("`posY` must be a number");
+    }
 
     const prompt = await prisma.prompt.update({
       where: { id },
@@ -45,6 +51,8 @@ export async function PATCH(request: Request, { params }: { params: Params }) {
         ...(title !== undefined ? { title } : {}),
         ...(content !== undefined ? { content } : {}),
         ...(role !== undefined ? { role } : {}),
+        ...(posX !== undefined ? { posX } : {}),
+        ...(posY !== undefined ? { posY } : {}),
       },
     });
     return apiSuccess(prompt);

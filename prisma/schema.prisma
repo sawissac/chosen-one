@@ -19,7 +19,8 @@ model Project {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  prompts Prompt[]
+  prompts     Prompt[]
+  connections PromptConnection[]
 
   @@map("projects")
 }
@@ -29,14 +30,38 @@ model Prompt {
   title     String
   content   String
   role      PromptRole @default(system)
+  // Canvas node position (client-driven, persisted so the graph layout survives).
+  posX      Float      @default(0)
+  posY      Float      @default(0)
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
 
   projectId String
   project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
+  outgoingConnections PromptConnection[] @relation("ConnectionSource")
+  incomingConnections PromptConnection[] @relation("ConnectionTarget")
+
   @@index([projectId])
   @@map("prompts")
+}
+
+/// A directed edge between two prompt nodes on the canvas.
+model PromptConnection {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+
+  projectId String
+  sourceId  String
+  targetId  String
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  source  Prompt  @relation("ConnectionSource", fields: [sourceId], references: [id], onDelete: Cascade)
+  target  Prompt  @relation("ConnectionTarget", fields: [targetId], references: [id], onDelete: Cascade)
+
+  @@unique([sourceId, targetId])
+  @@index([projectId])
+  @@map("prompt_connections")
 }
 
 enum PromptRole {
