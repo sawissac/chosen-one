@@ -71,6 +71,12 @@ export const DOCUMENT_UPLOAD_ACCEPT = ".txt,.md,.markdown,text/plain,text/markdo
 /** Content template used when creating a brand-new prompt. */
 export const NEW_PROMPT_TEMPLATE = "# New prompt\n\nDescribe the prompt here.";
 
+/** Longest auto-derived prompt title (`derivePromptTitle`) before truncation. */
+export const PROMPT_TITLE_MAX_LENGTH = 60;
+
+/** Role pre-selected when saving an assistant chat reply as a prompt. */
+export const SAVED_REPLY_DEFAULT_ROLE: PromptRole = "assistant";
+
 /** localStorage key for the persisted light/dark preference. */
 export const THEME_STORAGE_KEY = "chosen-theme";
 

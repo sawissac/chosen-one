@@ -307,6 +307,39 @@
 }
 
 /* ---------------------------------------------------------------------------
+   .md-body-invert — markdown on an inverted surface (tooltips use
+   `bg-foreground`). Derives every colour from --background so it stays correct
+   in both themes; surfaces are translucent tints instead of --muted, which
+   would collide with the dark backdrop.
+--------------------------------------------------------------------------- */
+.md-body-invert,
+.md-body-invert a,
+.md-body-invert blockquote,
+.md-body-invert code,
+.md-body-invert pre {
+  color: var(--background);
+}
+.md-body-invert blockquote {
+  opacity: 0.85;
+}
+.md-body-invert code,
+.md-body-invert pre,
+.md-body-invert th {
+  background: color-mix(in oklab, var(--background) 15%, transparent);
+}
+.md-body-invert pre,
+.md-body-invert th,
+.md-body-invert td {
+  border-color: color-mix(in oklab, var(--background) 25%, transparent);
+}
+.md-body-invert blockquote {
+  border-left-color: color-mix(in oklab, var(--background) 35%, transparent);
+}
+.md-body-invert hr {
+  border-top-color: color-mix(in oklab, var(--background) 25%, transparent);
+}
+
+/* ---------------------------------------------------------------------------
    MDXEditor — fill its container and align the toolbar/border with tokens.
 --------------------------------------------------------------------------- */
 .mdxeditor-root {
@@ -317,9 +350,23 @@
   height: 100%;
   min-height: 0;
 }
+/* The toolbar is `position: sticky` upstream; as a flex item it must not shrink,
+   or it collapses when the document is taller than the panel. */
 .mdxeditor-root .mdxeditor-toolbar {
   background: var(--card);
   border-radius: 0;
+  flex: 0 0 auto;
+}
+/* MDXEditor ships its content wrapper as `position: relative` only, so nothing
+   in the subtree is a scrollport: a long document is clipped by the panel's
+   `overflow-hidden` and only caret navigation (which scrolls programmatically)
+   moves it. Give the wrapper a real scrollport — it keeps the sticky toolbar
+   parked above it. */
+.mdxeditor-root .mdxeditor-root-contenteditable {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .mdxeditor-root [class*="_contentEditable"] {
   font-size: 0.875rem;

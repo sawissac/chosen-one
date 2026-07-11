@@ -16,6 +16,9 @@ export interface ProjectDTO {
   description: string | null;
   selectedProvider: string | null;
   selectedModel: string | null;
+  /** Chat provider/model pinned for document summarization. Null until chosen. */
+  summaryProvider: string | null;
+  summaryModel: string | null;
   /** Embedding provider for this project's knowledge base ("ollama" | "google"). */
   embedProvider: string;
   /** Embedding model id. Must produce 768-dimension vectors. */
@@ -67,6 +70,8 @@ export interface UpdateProjectInput {
   description?: string | null;
   selectedProvider?: string | null;
   selectedModel?: string | null;
+  summaryProvider?: string | null;
+  summaryModel?: string | null;
   embedProvider?: string;
   embedModel?: string;
 }

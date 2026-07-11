@@ -33,6 +33,8 @@ import type {
   IngestDocumentInput,
   RetrieveChunksInput,
   RetrievedChunkDTO,
+  SummarizeDocumentInput,
+  SummarizeDocumentResult,
 } from "@/types/rag";
 
 /** Server envelope shape: handlers respond with `{ data }`. */
@@ -266,6 +268,31 @@ export const promptApi = createApi({
         { type: "Project", id: projectId },
       ],
     }),
+    /**
+     * (Re)generate a document's summary after a failed attempt — or force one for a
+     * `ready` document, or a job stranded in `running`.
+     *
+     * Answers 202 immediately; the summary is written by a background job. The
+     * invalidated list therefore re-fetches a `running` row, and `useDocuments`
+     * polls it until the row settles on `ready` or `failed`.
+     */
+    summarizeDocument: build.mutation<SummarizeDocumentResult, SummarizeDocumentInput>({
+      query: ({ id, force, provider, model }) => ({
+        url: API.documentSummarize(id),
+        method: "POST",
+        // Only send the override when both halves are present — the route rejects
+        // a half-specified pair.
+        body: {
+          force: force === true,
+          ...(provider && model ? { provider, model } : {}),
+        },
+      }),
+      transformResponse: unwrap<SummarizeDocumentResult>,
+      invalidatesTags: (_r, _e, { id, projectId }) => [
+        { type: "Document", id },
+        { type: "Document", id: `LIST-${projectId}` },
+      ],
+    }),
     /** Semantic search over a project's knowledge base. Not cached — a query is a one-shot. */
     retrieveChunks: build.mutation<RetrievedChunkDTO[], RetrieveChunksInput>({
       query: (body) => ({ url: API.ragRetrieve, method: "POST", body }),
@@ -311,6 +338,7 @@ export const {
   useGetDocumentQuery,
   useIngestDocumentMutation,
   useDeleteDocumentMutation,
+  useSummarizeDocumentMutation,
   useRetrieveChunksMutation,
   useGetProfileQuery,
   useUpdateProfileMutation,

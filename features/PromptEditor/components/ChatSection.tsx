@@ -13,12 +13,22 @@
  * When Knowledge (RAG) is enabled, the server also embeds the latest user
  * message, retrieves the most similar knowledge-base chunks, and prepends them
  * to that system message. The chunks it used come back as `sources` and are
- * rendered under the reply.
+ * rendered under the reply; hovering one previews the chunk as rendered
+ * markdown.
+ *
+ * Each assistant reply can be saved as a prompt node via `SavePromptDialog`.
  *
  * Responses are fetched as plain JSON (no streaming). A thinking animation
  * is displayed while the request is in-flight.
  */
-import { Bot, BookText, Eraser, SendHorizontal, User } from "lucide-react";
+import {
+  Bot,
+  BookmarkPlus,
+  BookText,
+  Eraser,
+  SendHorizontal,
+  User,
+} from "lucide-react";
 import { useEffect, useRef, useState, useMemo } from "react";
 import { toast } from "sonner";
 import NiceAvatar, { genConfig } from "react-nice-avatar";
@@ -56,6 +66,7 @@ import {
 } from "@/stores/services/promptApi";
 import type { RetrievedChunkDTO } from "@/types/rag";
 
+import { SavePromptDialog } from "./SavePromptDialog";
 import { SectionHeader } from "./PromptTabsSection";
 
 /** A single chat message stored locally. */
@@ -87,6 +98,10 @@ function ThinkingDots() {
  * Attribution for a RAG-grounded reply: the knowledge-base chunks the server
  * injected into the system prompt, most similar first. Renders nothing when the
  * reply was not grounded (retrieval off, or no chunks matched).
+ *
+ * Chunk text is stored as raw markdown, so the hover preview renders it through
+ * `Markdown` (inverted palette — the tooltip surface is `bg-foreground`) rather
+ * than leaking `**` and `#` markers.
  */
 function SourceList({ sources }: { sources?: RetrievedChunkDTO[] }) {
   if (!sources || sources.length === 0) return null;
@@ -105,12 +120,63 @@ function SourceList({ sources }: { sources?: RetrievedChunkDTO[] }) {
               </span>
             </Badge>
           </TooltipTrigger>
-          <TooltipContent side="top" className="max-w-80">
-            <p className="line-clamp-6 text-xs">{chunk.content}</p>
+          <TooltipContent
+            side="top"
+            className="block max-h-72 max-w-80 overflow-y-auto py-2 text-left"
+          >
+            <Markdown className="md-body-invert">{chunk.content}</Markdown>
           </TooltipContent>
         </Tooltip>
       ))}
     </div>
+  );
+}
+
+/**
+ * "Save to prompt" affordance under an assistant reply.
+ *
+ * Hidden until the message row is hovered on a fine pointer (the `hover:` /
+ * `group-hover:` variants are media-gated), always visible and 44px tall on a
+ * coarse pointer, where there is no hover to reveal it. The trigger is wrapped
+ * in a span so the tooltip still fires while the button is disabled.
+ */
+function SaveToPromptButton({
+  disabled,
+  hasProject,
+  onClick,
+}: {
+  disabled: boolean;
+  hasProject: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className="inline-flex w-fit">
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={disabled}
+            onClick={onClick}
+            className={cn(
+              "h-6 gap-1 px-1.5 text-[10px] text-muted-foreground opacity-0 active:scale-[0.98]",
+              "transition-[opacity,transform] duration-[--motion-duration-fast] ease-[--motion-ease-standard]",
+              "focus-visible:opacity-100 group-hover:opacity-100",
+              "pointer-coarse:h-11 pointer-coarse:px-2 pointer-coarse:text-xs pointer-coarse:opacity-100",
+            )}
+          >
+            <BookmarkPlus className="size-3 pointer-coarse:size-4" />
+            Save to prompt
+          </Button>
+        </span>
+      </TooltipTrigger>
+      <TooltipContent side="bottom">
+        {hasProject
+          ? "Save this reply as a prompt node"
+          : "Select a project first"}
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -138,6 +204,8 @@ export function ChatSection({ projectId }: { projectId: string | null }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [input, setInput] = useState("");
+  /** Assistant reply currently being saved as a prompt (null = dialog closed). */
+  const [savingMessage, setSavingMessage] = useState<ChatMessage | null>(null);
 
   // Sync state when selected project changes
   useEffect(() => {
@@ -443,7 +511,7 @@ export function ChatSection({ projectId }: { projectId: string | null }) {
                 <div
                   key={m.id}
                   className={cn(
-                    "flex gap-2 animate-in fade-in slide-in-from-bottom-1 duration-[--motion-duration-base]",
+                    "group flex gap-2 animate-in fade-in slide-in-from-bottom-1 duration-[--motion-duration-base]",
                     m.role === "user" ? "flex-row-reverse" : "flex-row",
                   )}
                 >
@@ -493,7 +561,16 @@ export function ChatSection({ projectId }: { projectId: string | null }) {
                         <Markdown>{m.text}</Markdown>
                       )}
                     </div>
-                    {m.role === "assistant" ? <SourceList sources={m.sources} /> : null}
+                    {m.role === "assistant" ? (
+                      <div className="flex flex-col gap-1.5">
+                        <SaveToPromptButton
+                          disabled={!projectId || !m.text.trim()}
+                          hasProject={projectId !== null}
+                          onClick={() => setSavingMessage(m)}
+                        />
+                        <SourceList sources={m.sources} />
+                      </div>
+                    ) : null}
                   </div>
                 </div>
               ))}
@@ -553,6 +630,14 @@ export function ChatSection({ projectId }: { projectId: string | null }) {
           <SendHorizontal className="size-4" />
         </Button>
       </form>
+
+      {/* Radix unmounts the content on close, so the form re-seeds per reply. */}
+      <SavePromptDialog
+        open={savingMessage !== null}
+        onOpenChange={(next) => !next && setSavingMessage(null)}
+        projectId={projectId}
+        initialContent={savingMessage?.text ?? ""}
+      />
     </div>
   );
 }

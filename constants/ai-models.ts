@@ -25,22 +25,24 @@ export const AI_MODELS: Record<
     { label: "DeepSeek R1", value: "deepseek/deepseek-r1" },
     { label: "Gemini 2.5 Flash", value: "google/gemini-2.5-flash" },
   ],
-  ollama: [
-    { label: "Llama 3.2 (3B)", value: "llama3.2" },
-    { label: "Llama 3.1 (8B)", value: "llama3.1" },
-    { label: "Mistral (7B)", value: "mistral" },
-    { label: "Gemma 2 (9B)", value: "gemma2" },
-    { label: "Qwen 2.5 (7B)", value: "qwen2.5" },
-    { label: "DeepSeek R1 (8B)", value: "deepseek-r1" },
-    { label: "Phi-4 (14B)", value: "phi4" },
-  ],
+  // No static entries: `/api/models` replaces this with whatever `ollama list`
+  // actually serves, so the real choice always comes from the running daemon.
+  // Note that stock Ollama pins `num_ctx` to 4096 regardless of the model, which
+  // silently truncates long summary prompts — see the context budget in
+  // lib/rag-summary.ts before pointing summarization at a local model.
+  ollama: [],
 } as const;
 
-/** Default model to use when switching provider. */
+/**
+ * Default model to use when switching provider.
+ *
+ * Ollama has no static default — its models are discovered at runtime — so the
+ * empty string signals "fall back to the first model the daemon reports".
+ */
 export const DEFAULT_MODEL: Record<"google" | "openrouter" | "ollama", string> = {
   google: "gemini-2.5-flash",
   openrouter: "anthropic/claude-sonnet-4.5",
-  ollama: "llama3.2",
+  ollama: "",
 } as const;
 
 /**

@@ -1,9 +1,18 @@
 import { apiError, apiErrorFromException, apiSuccess } from "@/app/api/api";
 import { prisma } from "@/lib/prisma";
 import { ingestDocument } from "@/lib/rag";
+import { summarizeDocument } from "@/lib/rag-summary";
+import { after } from "next/server";
 
 /** Source labels accepted by POST. Informational only — how the text reached us. */
 const VALID_SOURCE_TYPES = ["paste", "upload"] as const;
+
+/**
+ * Ingestion embeds every chunk and then summarizes the whole document, both of
+ * which are slow model calls. The platform default would cut the `after()`
+ * callback off mid-summary.
+ */
+export const maxDuration = 800;
 
 /**
  * GET /api/rag/documents?projectId=… — list a project's knowledge-base documents.
@@ -36,6 +45,12 @@ export async function GET(request: Request) {
  * provider, and stores the vectors in pgvector. This is a slow request: it makes
  * a network call to the embedding provider before writing.
  *
+ * Summarization is then scheduled with `after()`, so it runs once the 201 has
+ * been sent rather than adding minutes to this request. The document returns with
+ * `summaryStatus: "pending"` and the client polls the list endpoint until it
+ * flips to `ready` or `failed`. Retrieval works throughout — only overview
+ * questions need the summary.
+ *
  * Body: { projectId, title, content, sourceType? }
  */
 export async function POST(request: Request) {
@@ -62,6 +77,10 @@ export async function POST(request: Request) {
       content,
       ...(sourceType ? { sourceType } : {}),
     });
+
+    // Runs after the response is flushed. `summarizeDocument` records its own
+    // failures on the row, so nothing here can reject.
+    after(() => summarizeDocument(document.id));
 
     return apiSuccess(document, 201);
   } catch (error) {

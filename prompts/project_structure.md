@@ -1,6 +1,6 @@
 # Project Structure — File Placement Rules
 
-Last updated: 2026-07-09
+Last updated: 2026-07-10
 
 Where each file type lives. Next.js 16 App Router + TypeScript + Tailwind v4.
 
@@ -66,10 +66,12 @@ Rule: `page.tsx` is a thin shell that mounts one feature. No markup, no fetching
 - `app/api/connections/[id]/route.ts` — connection DELETE
 - `app/api/keys/global/route.ts` — global key-set list + create
 - `app/api/keys/global/[id]/route.ts` — global key-set PATCH/DELETE
-- `app/api/chat/route.ts` — AI chat (resolves keys via ProjectApiKeys→GlobalApiKeys FK, non-streaming with thinking animation; injects retrieved knowledge-base chunks into the system prompt when `useRag`)
+- `app/api/chat/route.ts` — AI chat (resolves keys via ProjectApiKeys→GlobalApiKeys FK, non-streaming with thinking animation; when `useRag`, classifies the query and injects retrieved chunks, exact SQL corpus facts, or both)
 - `app/api/profile/route.ts` — profile GET/PATCH (upserts and updates global profile config like avatar seeds)
-- `app/api/rag/documents/route.ts` — knowledge-base document list + ingest (chunk → embed → pgvector)
+- `app/api/rag/documents/route.ts` — knowledge-base document list + ingest (chunk → embed → pgvector, then schedules summarization with `after()`)
 - `app/api/rag/documents/[id]/route.ts` — document GET (with chunks) / DELETE (cascades to chunks)
+- `app/api/rag/documents/[id]/summarize/route.ts` — (re)generate a document summary; `force` retries a `failed` or stranded `running` job
+- `app/api/rag/documents/[id]/sections/route.ts` — (re)parse a document's heading outline; backfills documents ingested before `Document.sections` existed
 - `app/api/rag/retrieve/route.ts` — semantic search over a project's knowledge base
 
 > **Example usage** (target convention, not yet present):
@@ -103,7 +105,13 @@ See **@features.md** for the full feature-building rules.
   Entry `PromptEditor.tsx`, barrel `index.ts`, panels in `components/`
   (`ProjectPanel`, `FlowCanvas`, `PromptNode`, `CenterTabbar`, `CombinedView`,
   `InspectorPanel`, `PromptTabsSection`, `PromptEditorSection`,
-  `CombinedSection`, `ChatSection`, `ProjectFormDialog`, `ApiKeysDialog`).
+  `CombinedSection`, `ChatSection`, `KnowledgePanel`, `ProjectFormDialog`,
+  `ApiKeysDialog`, `AddDocumentDialog`, `AvatarPickerDialog`,
+  `EmbeddingSettingsDialog`, `SavePromptDialog`).
+  `SavePromptDialog` turns an assistant chat reply into a prompt node
+  (title auto-derived, role + content editable) and opens it in the center tab.
+  `KnowledgePanel` also owns the summary lifecycle UI: a per-document status
+  badge, the failure reason, and a Retry / Regenerate button.
 
 > **Example usage** (target convention):
 >
@@ -127,7 +135,11 @@ Rule: `ui/` is lowercase-kebab. `customs/` and `icons/` are PascalCase.
 
 ### Current components
 
-None yet.
+- `ui/` — shadcn primitives: `alert-dialog`, `avatar`, `badge`, `button`, `card`,
+  `dialog`, `dropdown-menu`, `input`, `label`, `resizable`, `scroll-area`,
+  `select`, `separator`, `skeleton`, `sonner`, `tabs`, `textarea`, `tooltip`
+- `customs/` — `Markdown` (accepts `md-body-invert` for dark surfaces),
+  `MarkdownEditor`, `MarkdownEditorInner`, `ThemeToggle`
 
 > **Example usage** (target convention):
 >
@@ -149,7 +161,11 @@ Rule: one slice per state concern. File name `<feature><Concern>Slice.ts`.
 
 ### Current store
 
-None yet (Redux Toolkit not installed).
+- `stores/store.ts` — `makeStore()` factory; also calls RTK Query's
+  `setupListeners`, which is what makes `skipPollingIfUnfocused` real
+- `stores/hooks.ts` — typed `useAppDispatch` / `useAppSelector`
+- `stores/services/promptApi.ts` — RTK Query service for every `/api/*` route
+- `stores/slices/promptEditorSlice.ts` — panel/editor UI state
 
 > **Slice ownership**: all state slices live in `stores/slices/`. Components
 > never read slices directly — they go through a hook in `hooks/` (see the
@@ -192,7 +208,9 @@ Rule: feature-only hooks stay inside feature folder, not here. Query/mutation ho
 - `hooks/useProjects.ts` — project list + selection + CRUD
 - `hooks/usePrompts.ts` — prompts of a project (+ canvas sync)
 - `hooks/useConnections.ts` — prompt-graph edges
-- `hooks/useDocuments.ts` — RAG knowledge base (list / ingest / delete / retrieve)
+- `hooks/useDocuments.ts` — RAG knowledge base (list / ingest / delete / summarize /
+  retrieve). Polls the list while any summary is `pending`/`running`, since the
+  background summary job has no push channel.
 - `hooks/useTheme.ts` — light/dark preference
 
 > **Example usage** (target convention):
@@ -217,12 +235,18 @@ Rule: no React imports unless wrapper hook. No business logic.
 
 - `lib/utils.ts` — `cn()` class-merge util
 - `lib/prisma.ts` — Prisma client singleton (pg driver adapter)
-- `lib/prompt-graph.ts` — `combinePrompts()` topological merge of the prompt graph
+- `lib/prompt-graph.ts` — `combinePrompts()` topological merge of the prompt graph + `gridPosition()` node placement
+- `lib/prompt-title.ts` — `derivePromptTitle()` markdown → short prompt title (used when saving a chat reply)
 - `lib/promptEditorPersistence.ts` — localStorage panel-layout persistence
 - `lib/errors.ts` — `HttpError` / `RagError` + `getApiErrorMessage()` (no deps; imported by `app/api/api.ts`)
-- `lib/chunking.ts` — `chunkText()` overlapping text splitter for RAG
+- `lib/chunking.ts` — `chunkText()` overlapping text splitter for RAG + its inverse `reassembleChunks()` (used by summarization, since `Document` stores no source text)
 - `lib/embeddings.ts` — embedding provider resolution (Ollama / Google, 768-dim) + batched `embedDocuments` / `embedQuery`
+- `lib/chat-model.ts` — chat provider/model resolution shared by the chat route and background summarization (`resolveChatModel()`, `resolveProjectChatConfig()`)
 - `lib/rag.ts` — RAG core: `ingestDocument()`, `retrieveChunks()`, `augmentSystemPrompt()`. Owns all raw SQL touching the pgvector column.
+- `lib/rag-intent.ts` — `classifyRagIntent()` routes a query to `semantic` / `aggregate` / `hybrid`. Pure heuristic, no model call.
+- `lib/rag-stats.ts` — exact corpus-wide SQL aggregates (`getCorpusStats()`, `listDocumentSummaries()`, `countTermMatches()`, `getDocumentSummaries()`) + `buildFactsContext()`. Answers the counting/listing questions vector search cannot.
+- `lib/rag-summary.ts` — `summarizeDocument()` whole-document structured outline (abstract + topics + entities), stuff-or-map-reduce depending on the chat model's context. Owns the `Document.summaryStatus` lifecycle.
+- `lib/structure.ts` — `extractDocumentOutline()` parses a document's divisions from its own text: `extractSections()` finds headings (`Chapter 3`, `## **UNIT 16**`, `Appendix IV`), `extractContents()` reads the contents page for their titles, `summariseSections()` tallies them per kind. Deterministic, no model call. Answers "how many chapters?" and "what is unit 1 about?" — which no count of chunks or documents ever can.
 
 ---
 
@@ -257,7 +281,10 @@ Rule: never hardcode route strings in JSX — use `Routes.X`. Use `.tsx` only wh
 
 - `constants/api.ts` — internal Next.js API route path helpers
 - `constants/ai-models.ts` — per-provider AI model lists and default model per provider
-- `constants/prompt-editor.ts` — right-panel section definitions
+- `constants/rag.ts` — knowledge-base tuning: `SUMMARY_POLL_INTERVAL_MS`,
+  `IN_FLIGHT_SUMMARY_STATUSES`
+- `constants/prompt-editor.ts` — right-panel sections, prompt roles, node sizing,
+  localStorage keys, `PROMPT_TITLE_MAX_LENGTH`, `SAVED_REPLY_DEFAULT_ROLE`
 
 ---
 
@@ -274,7 +301,9 @@ Rule: feature-only types co-locate with component.
 
 ### Current types
 
-None yet.
+- `types/rag.ts` — knowledge-base DTOs (`DocumentDTO`, `DocumentDetailDTO`,
+  `RetrievedChunkDTO`, `SummaryStatus`, `SummarizeDocumentInput`). Mirrors the
+  `/api/rag/*` envelopes.
 
 ---
 
@@ -288,8 +317,9 @@ None yet.
 
 ### Current styles
 
-None yet — the global stylesheet still lives at `app/globals.css` (scaffold
-default). Move it to `styles/globals.css` when `styles/` is created.
+- `styles/globals.css` — Tailwind v4 entry: theme tokens, motion tokens,
+  `.md-body` markdown rules (+ `.md-body-invert` for markdown on inverted
+  surfaces such as tooltips), MDXEditor overrides, `.thinking-dots` keyframes.
 
 ---
 
@@ -335,6 +365,17 @@ default). Move it to `styles/globals.css` when `styles/` is created.
 | `AGENTS.md`           | Agent instructions (read `node_modules/next/dist/docs/` first!) |
 | `CLAUDE.md`           | Claude project rules (imports `AGENTS.md`)                      |
 | `README.md`           | Project docs                                                    |
+| `prisma/`             | Schema + migrations — see the pgvector warning below            |
+
+> **Every `prisma migrate dev` tries to drop the pgvector HNSW index.** Prisma
+> cannot represent an HNSW index over the `Unsupported("vector(768)")` column, so
+> it reads `document_chunks_embedding_idx` as drift and emits
+> `DROP INDEX "document_chunks_embedding_idx";` into each new migration. **Delete
+> that line before applying.** Dropping it breaks nothing loudly — retrieval still
+> returns correct rows, it just degrades to a sequential scan plus a full sort of
+> every chunk. Verify with
+> `\di document_chunks*` in psql, and restore with the `CREATE INDEX ... USING hnsw`
+> statement in `20260709064053_add_rag_pgvector/migration.sql`.
 
 Installed stack today: Next.js 16.2.10, React 19.2.4, Tailwind v4,
 TypeScript 5, ESLint 9, pnpm. Redux Toolkit, TanStack Query, Zod, shadcn/ui,

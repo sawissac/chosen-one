@@ -8,7 +8,7 @@
     "hash": "f6143a6083213d512c0beaa8d98daf63"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/next-env.d.ts": {
-    "mtime": 1783572996.661942,
+    "mtime": 1783686588.0614483,
     "hash": "d0f8375ae1199dc7acd3977fc33b78b8"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/eslint.config.mjs": {
@@ -20,16 +20,16 @@
     "hash": "9b77af189a21a7a64e4bd7a426f64176"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/types/prompt-editor.ts": {
-    "mtime": 1783584012.4373147,
-    "hash": "52f9944f8ec75f801b3ae9442ff9496c"
+    "mtime": 1783732157.693613,
+    "hash": "ab0b60514cf8c1f77d0833eee02836a9"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/types/rag.ts": {
-    "mtime": 1783584012.4544883,
-    "hash": "cadf365ee1a6ae59ef75740db22c2ce4"
+    "mtime": 1783706682.683164,
+    "hash": "5df3afd700e5086e4f4c5ad27971794b"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/app/layout.tsx": {
-    "mtime": 1783559287.7229311,
-    "hash": "118f1781ef303d2d12ab96173ea347f9"
+    "mtime": 1783670675.0161483,
+    "hash": "8ee9b89a21e72e6717e35f2c81a364a7"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/app/page.tsx": {
     "mtime": 1783560266.0848646,
@@ -40,32 +40,40 @@
     "hash": "d15c8627583c9b023846d41204a7f30f"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/app/api/chat/route.ts": {
-    "mtime": 1783584012.435631,
-    "hash": "6a62730c5992e1aa88a6f060f4852172"
+    "mtime": 1783658510.531226,
+    "hash": "9525db11cf6b47affeb240e4e5271e55"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/app/api/projects/route.ts": {
     "mtime": 1783527488.51326,
     "hash": "cffdbe92ee7379fafc6c3d9f94b13a73"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/app/api/projects/[id]/route.ts": {
-    "mtime": 1783584012.4357703,
-    "hash": "d5cdb1a08a2d5b21f0bf35c81a228079"
+    "mtime": 1783732200.4679751,
+    "hash": "5f77a3adc45bd984521e53df3ff6b37b"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/app/api/projects/[id]/keys/route.ts": {
     "mtime": 1783566702.7238264,
     "hash": "7486be0b66897260bc23e8cb1c3e1abf"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/app/api/models/route.ts": {
-    "mtime": 1783568603.0056546,
-    "hash": "892a9f92612df28b580bf36f3bb68986"
+    "mtime": 1783594686.7887144,
+    "hash": "58a9109daa79736d949b2eefce94e196"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/app/api/rag/documents/route.ts": {
-    "mtime": 1783584012.4525392,
-    "hash": "17bd10ac5788d6292dd09073cd8c693f"
+    "mtime": 1783658239.815669,
+    "hash": "974c5343394cba14af98a57600a4a85c"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/app/api/rag/documents/[id]/route.ts": {
     "mtime": 1783584012.4523637,
     "hash": "1c67bcf10ac2ea89770454ebd5771bac"
+  },
+  "/Users/sawissac/Documents/GitHub/chosen-one/app/api/rag/documents/[id]/sections/route.ts": {
+    "mtime": 1783704969.4848793,
+    "hash": "84536480caaf57e34c3bb5947e6c4c4e"
+  },
+  "/Users/sawissac/Documents/GitHub/chosen-one/app/api/rag/documents/[id]/summarize/route.ts": {
+    "mtime": 1783706596.1145008,
+    "hash": "3af747059faff249010fdb101d1b52cd"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/app/api/rag/retrieve/route.ts": {
     "mtime": 1783584012.4527411,
@@ -100,16 +108,20 @@
     "hash": "6f3e59f2c0a0f003b405b235853172e5"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/constants/prompt-editor.ts": {
-    "mtime": 1783584012.436153,
-    "hash": "4a7a1b6e745850797d89a560aa83a572"
+    "mtime": 1783599529.245152,
+    "hash": "0695bc1df7cc0026cd228581aadceefc"
+  },
+  "/Users/sawissac/Documents/GitHub/chosen-one/constants/rag.ts": {
+    "mtime": 1783686657.140609,
+    "hash": "98bbc9e62b551e336b95e9404c9b2b17"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/constants/api.ts": {
-    "mtime": 1783584012.4360216,
-    "hash": "d76771af316ec8957f2e19040256112d"
+    "mtime": 1783704976.1844027,
+    "hash": "0777b3adb0bc06f516aa149871ede610"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/constants/ai-models.ts": {
-    "mtime": 1783584012.4358952,
-    "hash": "828cbef5455654fc83143a7c80264bf4"
+    "mtime": 1783706735.3365788,
+    "hash": "b1696505212337d3253c93dcb699676f"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/providers/StoreProvider.tsx": {
     "mtime": 1783560454.939037,
@@ -124,8 +136,8 @@
     "hash": "769a2e67c8178e1cf6fa275068b82445"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/features/PromptEditor/PromptEditor.tsx": {
-    "mtime": 1783577520.364955,
-    "hash": "9bfbb4559eee1312d1dc85396c3ac40f"
+    "mtime": 1783596870.0746017,
+    "hash": "b290f3fcd57ac97af8cf93a203fe57bd"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/features/PromptEditor/components/ProjectFormDialog.tsx": {
     "mtime": 1783560505.5188265,
@@ -143,17 +155,25 @@
     "mtime": 1783559486.0951037,
     "hash": "cfa4c1dd906b40f4405f4783470893c4"
   },
+  "/Users/sawissac/Documents/GitHub/chosen-one/features/PromptEditor/components/SavePromptDialog.tsx": {
+    "mtime": 1783599562.3463871,
+    "hash": "0f4ff44743f717a1ca7958036321cda8"
+  },
   "/Users/sawissac/Documents/GitHub/chosen-one/features/PromptEditor/components/PromptNode.tsx": {
     "mtime": 1783577572.4089136,
     "hash": "599708e22c308048d5a962e68fcb8242"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/features/PromptEditor/components/ChatSection.tsx": {
-    "mtime": 1783584012.43653,
-    "hash": "d846924b7ffda7dbe7f529863c7ca8d0"
+    "mtime": 1783599649.5963848,
+    "hash": "583a13749f619f1d2128396ab1036f01"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/features/PromptEditor/components/FlowCanvas.tsx": {
     "mtime": 1783577696.6870275,
     "hash": "f471dad99edfc4fbe147195d9b490e30"
+  },
+  "/Users/sawissac/Documents/GitHub/chosen-one/features/PromptEditor/components/ChatModelPicker.tsx": {
+    "mtime": 1783732228.5416024,
+    "hash": "4fb9176edbeab8fdbd96eec25e22867c"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/features/PromptEditor/components/CombinedSection.tsx": {
     "mtime": 1783564169.6158319,
@@ -176,12 +196,12 @@
     "hash": "725b4071f26d34f012c144484e73a6b3"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/features/PromptEditor/components/EmbeddingSettingsDialog.tsx": {
-    "mtime": 1783584666.6073866,
-    "hash": "e1f054b0f1fdbb1c31eb4d68ef1d6b7a"
+    "mtime": 1783732281.2509685,
+    "hash": "1d700d60d14a0e99039ccb2c207438a3"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/features/PromptEditor/components/KnowledgePanel.tsx": {
-    "mtime": 1783584638.2274263,
-    "hash": "0cda498a1672e6bc829591cab86d91d2"
+    "mtime": 1783732406.5890307,
+    "hash": "93dfa8e31e3c749f9e4bd7dd542dc642"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/prisma/migrations/20260709015542_add_prompt_connections/migration.sql": {
     "mtime": 1783562142.8963597,
@@ -203,6 +223,10 @@
     "mtime": 1783527380.8011258,
     "hash": "fce74feee4d37c138334b6f459e97f0d"
   },
+  "/Users/sawissac/Documents/GitHub/chosen-one/prisma/migrations/20260711010905_add_project_summary_model/migration.sql": {
+    "mtime": 1783732569.7564936,
+    "hash": "d08eeac2e31b8bf45127834b8908a928"
+  },
   "/Users/sawissac/Documents/GitHub/chosen-one/prisma/migrations/20260709032229_add_node_ai/migration.sql": {
     "mtime": 1783567349.7401567,
     "hash": "9612a1e30db4124fa6a50b9ebdbbb37a"
@@ -211,21 +235,29 @@
     "mtime": 1783572628.0864398,
     "hash": "f9db18267421f1214aa18f555b0f78a8"
   },
+  "/Users/sawissac/Documents/GitHub/chosen-one/prisma/migrations/20260710072444_add_document_sections/migration.sql": {
+    "mtime": 1783668298.0135646,
+    "hash": "4bb4782927b829a3b499615e1c1db692"
+  },
+  "/Users/sawissac/Documents/GitHub/chosen-one/prisma/migrations/20260710041116_add_document_summary/migration.sql": {
+    "mtime": 1783656696.3816557,
+    "hash": "ab6e2e4373e1ac6cb97ca3a630b70236"
+  },
   "/Users/sawissac/Documents/GitHub/chosen-one/stores/hooks.ts": {
     "mtime": 1783558993.468344,
     "hash": "6262bd846ee26e85ce1959c428e3ab16"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/stores/store.ts": {
-    "mtime": 1783559178.3672173,
-    "hash": "62d82b477acb37d1f7f7c5f9c37ed0bf"
+    "mtime": 1783686881.1537297,
+    "hash": "00cc45d1b9fde6d97b8a3eeb46b3c984"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/stores/slices/promptEditorSlice.ts": {
     "mtime": 1783565743.666407,
     "hash": "f206ed92955409db8c549fa0a52fd24f"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/stores/services/promptApi.ts": {
-    "mtime": 1783584012.4371717,
-    "hash": "dcf82f11b65fe5d278d9d00b9391b15f"
+    "mtime": 1783706694.4715092,
+    "hash": "00d3509e275bacc1da7989d7b05383bc"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/components/ui/alert-dialog.tsx": {
     "mtime": 1783558743.89157,
@@ -320,8 +352,8 @@
     "hash": "a6c4d9fb2730f03466214c84160fda66"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/hooks/useDocuments.ts": {
-    "mtime": 1783584012.4535108,
-    "hash": "9648c22696ea39b19449972f37b1ecd5"
+    "mtime": 1783706708.4931006,
+    "hash": "7c339ab1099c9abe780e6b3cbd36fea0"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/hooks/usePrompts.ts": {
     "mtime": 1783562346.701552,
@@ -351,88 +383,112 @@
     "mtime": 1783584598.7988048,
     "hash": "50c3f0d9081db1b8f260476f1e246f99"
   },
+  "/Users/sawissac/Documents/GitHub/chosen-one/lib/rag-summary.ts": {
+    "mtime": 1783706664.9503613,
+    "hash": "284f5fdae4b7defbf6a6d1516f92617a"
+  },
+  "/Users/sawissac/Documents/GitHub/chosen-one/lib/structure.ts": {
+    "mtime": 1783704929.4253736,
+    "hash": "832fc17539615e9968ac934546022800"
+  },
   "/Users/sawissac/Documents/GitHub/chosen-one/lib/rag.ts": {
-    "mtime": 1783584475.60623,
-    "hash": "7c17a2342a450c6a7d0d59ee2abeb6f8"
+    "mtime": 1783669825.0113072,
+    "hash": "c9391759cb070b290182439004ec64e6"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/lib/utils.ts": {
     "mtime": 1783558730.4017723,
     "hash": "5a6fd53fdcf2be529e9cc0b718fde352"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/lib/embeddings.ts": {
-    "mtime": 1783584441.1990817,
-    "hash": "af91b29190d2c69534085fe6ba083d2c"
+    "mtime": 1783594670.7108383,
+    "hash": "5722c3e5c86523b573f321230af1c948"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/lib/promptEditorPersistence.ts": {
     "mtime": 1783577476.7021742,
     "hash": "607a6759964c0c7114465ec90116af4a"
   },
+  "/Users/sawissac/Documents/GitHub/chosen-one/lib/chat-model.ts": {
+    "mtime": 1783706628.652739,
+    "hash": "a6bd2e3925801aa1755554270d61c8f6"
+  },
+  "/Users/sawissac/Documents/GitHub/chosen-one/lib/prompt-title.ts": {
+    "mtime": 1783599527.2291877,
+    "hash": "fb83f4e7231c8c247435873bbb783a0d"
+  },
+  "/Users/sawissac/Documents/GitHub/chosen-one/lib/rag-stats.ts": {
+    "mtime": 1783670291.6093554,
+    "hash": "03a473e51e838a1f610fdddd26c2fb35"
+  },
   "/Users/sawissac/Documents/GitHub/chosen-one/lib/chunking.ts": {
-    "mtime": 1783584012.4536328,
-    "hash": "4e40a4dff37902df9c9aa3aaf2fbc762"
+    "mtime": 1783662284.178525,
+    "hash": "0e6b63844f2d7eea1389ec742d7db5ab"
+  },
+  "/Users/sawissac/Documents/GitHub/chosen-one/lib/rag-intent.ts": {
+    "mtime": 1783669893.8461337,
+    "hash": "0aaf6f8e3ae6168b63fe064d6d0e48c4"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/lib/generated/prisma/browser.ts": {
-    "mtime": 1783579858.6574295,
+    "mtime": 1783732626.6162748,
     "hash": "0984195657be8c0369a2f03135d692dc"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/lib/generated/prisma/client.ts": {
-    "mtime": 1783579858.6574168,
+    "mtime": 1783732626.616209,
     "hash": "1f639c7dd2ef03e45d7b59a6523a8082"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/lib/generated/prisma/models.ts": {
-    "mtime": 1783579858.65748,
+    "mtime": 1783732626.6162956,
     "hash": "65a3013a3ad7d8e434940c35393da34c"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/lib/generated/prisma/commonInputTypes.ts": {
-    "mtime": 1783579858.6574256,
-    "hash": "b90a0e16a03669875674694ade12164a"
+    "mtime": 1783732626.6163507,
+    "hash": "ec2f8f8422b67770223d66e64b8bd77d"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/lib/generated/prisma/enums.ts": {
-    "mtime": 1783579858.6575563,
-    "hash": "46fc07967613b3725be1d725810e9b3e"
+    "mtime": 1783732626.616285,
+    "hash": "57d610ac1145461ad4a61144da165442"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/lib/generated/prisma/internal/class.ts": {
-    "mtime": 1783579858.659324,
-    "hash": "f19321d81e825c3dbc24e2f6a148c0f4"
+    "mtime": 1783732626.6176705,
+    "hash": "aebd2743cdc3812bc0da864db7af719f"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/lib/generated/prisma/internal/prismaNamespace.ts": {
-    "mtime": 1783579858.6592355,
-    "hash": "653ab5adc9d176122b7d700f8e5a418e"
+    "mtime": 1783732626.6176558,
+    "hash": "b32dbac1b2e68ca483455a23c0321db4"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/lib/generated/prisma/internal/prismaNamespaceBrowser.ts": {
-    "mtime": 1783579858.659319,
-    "hash": "480c25a880b35116506992cd5acd426b"
+    "mtime": 1783732626.6176426,
+    "hash": "94afcdc91e0be7abb3fe8b7766191ca6"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/lib/generated/prisma/models/Project.ts": {
-    "mtime": 1783579858.6584237,
-    "hash": "cf25aa41fea290f38a4199fb3f44fefe"
+    "mtime": 1783732626.6174507,
+    "hash": "f6384ca0023eb6bce67b9b2b51be5dc8"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/lib/generated/prisma/models/GlobalApiKeys.ts": {
-    "mtime": 1783579858.659171,
+    "mtime": 1783732626.6176229,
     "hash": "ff4cfe7d32ab4c50c9592a11f230e7f5"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/lib/generated/prisma/models/ProjectApiKeys.ts": {
-    "mtime": 1783579858.6591818,
+    "mtime": 1783732626.6176257,
     "hash": "a59a03fe5c1657431d8dd9ff900e1958"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/lib/generated/prisma/models/DocumentChunk.ts": {
-    "mtime": 1783579858.6591837,
+    "mtime": 1783732626.6176512,
     "hash": "f5e4b67e7fcb01831dd4b8f549c93a1f"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/lib/generated/prisma/models/Prompt.ts": {
-    "mtime": 1783579858.658434,
+    "mtime": 1783732626.6175196,
     "hash": "ffd22bdab0bbab7eed8c8890e38a54c9"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/lib/generated/prisma/models/Document.ts": {
-    "mtime": 1783579858.6585689,
-    "hash": "4732f38ff59d5d3f27211edb9e3d3ec5"
+    "mtime": 1783732626.6175342,
+    "hash": "9a3e40fb2ff1ffe793ed55177666ae1f"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/lib/generated/prisma/models/Profile.ts": {
-    "mtime": 1783579858.6591983,
+    "mtime": 1783732626.6176035,
     "hash": "3a052b09621cb011596263e21f0d60e2"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/lib/generated/prisma/models/PromptConnection.ts": {
-    "mtime": 1783579858.658529,
+    "mtime": 1783732626.6175299,
     "hash": "cae0996932cf4f83d63127703d6ca7e8"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/README.md": {
@@ -460,8 +516,8 @@
     "hash": "bb50e932d44a2dde6b7fe1bbea2c98c5"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/prompts/project_structure.md": {
-    "mtime": 1783584749.1481001,
-    "hash": "0ab9f779ffc76f146b1721a275ca59ca"
+    "mtime": 1783687169.0213594,
+    "hash": "66a9fc8930796a1b611653968555aabc"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/prompts/interaction-animation-requirements.md": {
     "mtime": 1781426264.1275353,

@@ -1,8 +1,7 @@
-import { createGoogleGenerativeAI } from "@ai-sdk/google";
-import { createOpenAI } from "@ai-sdk/openai";
 import { generateText } from "ai";
 
-import { DEFAULT_OLLAMA_BASE_URL, normalizeOllamaBaseUrl } from "@/lib/embeddings";
+import { apiErrorFromException } from "@/app/api/api";
+import { isChatProvider, resolveChatModel } from "@/lib/chat-model";
 import { prisma } from "@/lib/prisma";
 import { augmentSystemPrompt } from "@/lib/rag";
 import { NextResponse } from "next/server";
@@ -58,6 +57,10 @@ export async function POST(req: Request) {
       );
     }
 
+    if (!isChatProvider(provider)) {
+      return NextResponse.json({ error: "Unsupported provider" }, { status: 400 });
+    }
+
     // Resolve keys: follow ProjectApiKeys → GlobalApiKeys FK.
     const projectKeyRecord = await prisma.projectApiKeys.findUnique({
       where: { projectId },
@@ -65,38 +68,15 @@ export async function POST(req: Request) {
     });
     const resolvedKeys = projectKeyRecord?.globalApiKeys ?? null;
 
-    let resolvedModel;
-
-    if (provider === "google") {
-      const apiKey = resolvedKeys?.google;
-      if (!apiKey) throw new Error("Google API key is not configured for this project.");
-      const google = createGoogleGenerativeAI({ apiKey });
-      resolvedModel = google(model);
-    } else if (provider === "openrouter") {
-      const apiKey = resolvedKeys?.openRouter;
-      if (!apiKey) throw new Error("OpenRouter API key is not configured for this project.");
-      const openRouter = createOpenAI({
-        apiKey,
-        baseURL: "https://openrouter.ai/api/v1",
-      });
-      // `.chat()` (not the provider shorthand) — the shorthand targets OpenAI's
-      // Responses API, which OpenRouter only partially implements: it rejects
-      // assistant turns, so every message after the first would 400.
-      resolvedModel = openRouter.chat(model);
-    } else if (provider === "ollama") {
-      // Normalize base URL to use Ollama's OpenAI compatible /v1 endpoint
-      const normalizedBaseURL = normalizeOllamaBaseUrl(
-        resolvedKeys?.ollamaUrl ?? DEFAULT_OLLAMA_BASE_URL
-      );
-      const ollama = createOpenAI({
-        apiKey: "ollama",
-        baseURL: normalizedBaseURL,
-      });
-      // Ollama's OpenAI-compat layer serves /chat/completions only, never /responses.
-      resolvedModel = ollama.chat(model);
-    } else {
-      return NextResponse.json({ error: "Unsupported provider" }, { status: 400 });
-    }
+    const resolvedModel = resolveChatModel({
+      provider,
+      modelId: model,
+      keys: {
+        google: resolvedKeys?.google,
+        openRouter: resolvedKeys?.openRouter,
+        ollamaUrl: resolvedKeys?.ollamaUrl,
+      },
+    });
 
     // Filter out any accidental system-role entries from the client — some
     // providers (e.g. Google Gemini) reject system messages inside `messages`.
@@ -117,14 +97,14 @@ export async function POST(req: Request) {
           });
 
     const result = await generateText({
-      model: resolvedModel as any,
+      model: resolvedModel,
       system,
       messages: chatMessages,
     });
 
     return NextResponse.json({ text: result.text, sources });
-  } catch (error: any) {
-    console.error("Chat API error:", error);
-    return NextResponse.json({ error: error.message || "An error occurred" }, { status: 500 });
+  } catch (error) {
+    // `resolveChatModel` throws HttpError for a missing API key — a 400, not a 500.
+    return apiErrorFromException(error);
   }
 }

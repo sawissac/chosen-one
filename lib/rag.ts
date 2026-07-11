@@ -12,6 +12,13 @@
  *
  * The embedding provider is pinned per project (`Project.embedProvider`) so all
  * of a project's chunks share one embedding space.
+ *
+ * {@link augmentSystemPrompt} does not send every chat turn through retrieval.
+ * Similarity search returns a fixed `topK` slice and embeddings do not encode
+ * cardinality, so it can never answer "how many", "list every", or "which is
+ * newest". Those queries are routed to SQL aggregates instead — see
+ * `lib/rag-intent.ts` for the routing rule and `lib/rag-stats.ts` for the
+ * aggregates themselves.
  */
 
 import { chunkText } from "@/lib/chunking";
@@ -25,9 +32,19 @@ import {
 } from "@/lib/embeddings";
 import { RagError } from "@/lib/errors";
 import { Prisma } from "@/lib/generated/prisma/client";
+import type { SummaryStatus } from "@/lib/generated/prisma/enums";
 import { prisma } from "@/lib/prisma";
+import { classifyRagIntent, type RagIntent } from "@/lib/rag-intent";
+import {
+  buildFactsContext,
+  collectKnowledgeBaseFacts,
+  getCorpusStats,
+  type CorpusStats,
+} from "@/lib/rag-stats";
+import { extractDocumentOutline } from "@/lib/structure";
 
 export { RagError };
+export type { RagIntent };
 
 /** Default number of chunks pulled into the model's context. */
 export const DEFAULT_TOP_K = 5;
@@ -132,6 +149,8 @@ export interface IngestedDocument {
   createdAt: Date;
   updatedAt: Date;
   chunkCount: number;
+  /** Always `pending` here: summarization is scheduled after the response is sent. */
+  summaryStatus: SummaryStatus;
 }
 
 /**
@@ -157,6 +176,8 @@ export async function ingestDocument(args: {
   const chunks = chunkText(content);
   if (chunks.length === 0) throw new RagError("`content` produced no chunks");
 
+  const sections = extractDocumentOutline(content);
+
   // Embed outside the transaction: it is the slow, network-bound step and must
   // not hold a database transaction open.
   let embeddings: number[][];
@@ -179,7 +200,10 @@ export async function ingestDocument(args: {
   return prisma.$transaction(
     async (tx) => {
       const document = await tx.document.create({
-        data: { projectId, title, sourceType },
+        // Sections come from the *raw* text, before chunking. Extracting them
+        // later from the stored chunks would miss any heading a chunk boundary
+        // happened to split.
+        data: { projectId, title, sourceType, sections },
       });
 
       const rows = await tx.documentChunk.createManyAndReturn({
@@ -273,9 +297,16 @@ export async function countProjectChunks(projectId: string): Promise<number> {
  * Each chunk is attributed to its source document so the model can cite it and so
  * a human reading the prompt can trace an answer back to its origin.
  *
+ * The preamble states that the excerpts are a top-k *sample*. Left unsaid, a model
+ * asked "how many chunks discuss X" answers with however many excerpts it was
+ * given, and a model asked "is X in the knowledge base" concludes "no" from a
+ * sample that simply ranked X below the cut. Naming the corpus size makes both
+ * mistakes visibly wrong from inside the prompt.
+ *
+ * @param corpus Row counts for the whole knowledge base, used to size the sample.
  * @returns An empty string when there is nothing to inject.
  */
-export function buildRagContext(chunks: RetrievedChunk[]): string {
+export function buildRagContext(chunks: RetrievedChunk[], corpus?: CorpusStats): string {
   if (chunks.length === 0) return "";
 
   const sections = chunks.map(
@@ -283,11 +314,17 @@ export function buildRagContext(chunks: RetrievedChunk[]): string {
       `### Source ${index + 1}: ${chunk.documentTitle} (chunk ${chunk.chunkIndex})\n${chunk.content}`
   );
 
+  const scope = corpus
+    ? `the ${chunks.length} chunks most semantically similar to the user's question, out of ${corpus.chunkCount} chunk(s) across ${corpus.documentCount} document(s)`
+    : `the ${chunks.length} chunks most semantically similar to the user's question`;
+
   return [
     "# Retrieved context",
-    "The following excerpts were retrieved from the project's knowledge base because they",
-    "are semantically similar to the user's question. Use them when they are relevant, and",
-    "say so plainly if they do not contain the answer.",
+    `The excerpts below are ${scope}.`,
+    "They are a sample of the knowledge base, not all of it. Do not count them, do not",
+    "treat them as a complete list, and do not conclude that something is absent from the",
+    "knowledge base merely because it is missing here. Use them when they are relevant,",
+    "and say so plainly if they do not contain the answer.",
     "",
     ...sections,
   ].join("\n");
@@ -297,15 +334,30 @@ export function buildRagContext(chunks: RetrievedChunk[]): string {
 export interface RagAugmentation {
   /** The system prompt with retrieved context prepended, or the original when nothing matched. */
   system: string | undefined;
-  /** The chunks that were injected, for display as sources in the UI. */
+  /** The chunks that were injected, for display as sources in the UI. Empty for pure aggregates. */
   sources: RetrievedChunk[];
+  /** Which path the query took. Exposed for debugging retrieval quality. */
+  intent: RagIntent;
 }
 
 /**
- * Runs retrieval for a chat turn and merges the result into the system prompt.
+ * Answers a chat turn's information needs and merges the result into the system prompt.
+ *
+ * The query is classified first (see `lib/rag-intent.ts`), which decides what work
+ * runs:
+ *
+ * | Intent      | SQL aggregates | Vector search |
+ * | ----------- | -------------- | ------------- |
+ * | `semantic`  | no             | yes           |
+ * | `aggregate` | yes            | no            |
+ * | `hybrid`    | yes            | yes           |
+ *
+ * A pure aggregate skips the embedding round-trip entirely: nothing about "how many
+ * documents do I have?" is answerable from a nearest-neighbour search, so paying a
+ * provider to embed it would buy only latency and noise.
  *
  * Degrades to a no-op — returning `baseSystem` untouched — when the project has no
- * embedded chunks, when the query is blank, or when retrieval finds nothing. A
+ * embedded chunks, when the query is blank, or when nothing at all was found. A
  * retrieval failure must never take down the chat, so errors are logged and swallowed.
  */
 export async function augmentSystemPrompt(args: {
@@ -315,20 +367,42 @@ export async function augmentSystemPrompt(args: {
   topK?: number;
 }): Promise<RagAugmentation> {
   const { projectId, query, baseSystem, topK } = args;
-  const fallback: RagAugmentation = { system: baseSystem || undefined, sources: [] };
+  const fallback: RagAugmentation = {
+    system: baseSystem || undefined,
+    sources: [],
+    intent: "semantic",
+  };
 
   if (query.trim().length === 0) return fallback;
 
   try {
-    if ((await countProjectChunks(projectId)) === 0) return fallback;
+    // Loaded up front: it decides whether there is a knowledge base at all, and
+    // both branches below want the totals anyway.
+    const corpus = await getCorpusStats(projectId);
+    if (corpus.chunkCount === 0) return fallback;
 
-    const sources = await retrieveChunks({ projectId, query, topK });
-    if (sources.length === 0) return fallback;
+    const { intent, facts, terms, sectionRefs } = classifyRagIntent(query);
 
-    const ragContext = buildRagContext(sources);
+    const [factsContext, sources] = await Promise.all([
+      intent === "semantic"
+        ? Promise.resolve("")
+        : collectKnowledgeBaseFacts({ projectId, facts, terms, corpus, sectionRefs }).then(
+            buildFactsContext
+          ),
+      intent === "aggregate"
+        ? Promise.resolve<RetrievedChunk[]>([])
+        : retrieveChunks({ projectId, query, topK }),
+    ]);
+
+    const ragContext = [factsContext, buildRagContext(sources, corpus)]
+      .filter((block) => block.length > 0)
+      .join("\n\n---\n\n");
+
+    if (ragContext.length === 0) return { ...fallback, intent };
+
     const system = baseSystem ? `${ragContext}\n\n---\n\n${baseSystem}` : ragContext;
 
-    return { system, sources };
+    return { system, sources, intent };
   } catch (error) {
     // Retrieval is an enhancement; a failure here should degrade, not break, the chat.
     console.error("RAG retrieval failed, continuing without context:", error);
