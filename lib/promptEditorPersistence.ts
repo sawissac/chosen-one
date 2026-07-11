@@ -1,7 +1,7 @@
 /**
  * Client-only localStorage persistence for the Prompt Editor's UI chrome:
- * the resizable panel layout (left/center/right widths) and the active
- * right-panel section.
+ * the resizable panel layout (left/center/right widths), the active
+ * right-panel section, and the selected project in the left panel.
  *
  * All reads are SSR-guarded and defensive: a missing `window`, corrupt JSON,
  * an unknown section value, or a storage quota error resolves to "no persisted
@@ -13,6 +13,7 @@ import {
   PANEL_LAYOUT_STORAGE_KEY,
   RIGHT_SECTION_STORAGE_KEY,
   RIGHT_SECTIONS,
+  SELECTED_PROJECT_STORAGE_KEY,
 } from "@/constants/prompt-editor";
 import type { RightSection } from "@/types/prompt-editor";
 
@@ -74,6 +75,36 @@ export function saveRightSection(section: RightSection): void {
   if (!canUseStorage()) return;
   try {
     window.localStorage.setItem(RIGHT_SECTION_STORAGE_KEY, section);
+  } catch {
+    /* best-effort */
+  }
+}
+
+/**
+ * Read the persisted selected-project id, or `null` when absent.
+ *
+ * The id is only a *candidate*: the project may have been deleted since it was
+ * saved, so callers must validate it against the fetched project list before
+ * selecting it (see `useProjects`).
+ */
+export function loadSelectedProject(): string | null {
+  if (!canUseStorage()) return null;
+  try {
+    return window.localStorage.getItem(SELECTED_PROJECT_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** Persist the selected project id; `null` clears the stored value. */
+export function saveSelectedProject(id: string | null): void {
+  if (!canUseStorage()) return;
+  try {
+    if (id === null) {
+      window.localStorage.removeItem(SELECTED_PROJECT_STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(SELECTED_PROJECT_STORAGE_KEY, id);
+    }
   } catch {
     /* best-effort */
   }

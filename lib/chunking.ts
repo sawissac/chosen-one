@@ -15,6 +15,48 @@
  * rather than mid-word.
  */
 
+/**
+ * Word joins for text that arrived through a PDF extractor that split
+ * typographic ligatures (ﬀ ﬁ ﬅ) into letters plus a spurious space:
+ * "coff ee", "oft en", "diff erent". The space is a plain U+0020, so a generic
+ * "join ff + word" rule is unsafe — it would fuse "staff meeting" — and the
+ * repairs are instead an explicit list of common words, derived by surveying a
+ * real corpus for `f[ft] <fragment>` pairs and keeping only unambiguous breaks.
+ *
+ * FTS is the victim when these survive: `to_tsvector` indexes "coff" and "ee",
+ * and no user query ever matches either.
+ */
+const LIGATURE_REPAIRS: readonly RegExp[] = [
+  /\b(aft) (ernoons?|erwards|er)\b/gi,
+  /\b(oft) (en)\b/gi,
+  /\b(off) (ic(?:es?|ers?|ial(?:s|ly)?)|er(?:ed|ing|s)?)\b/gi,
+  /\b(diff) (er(?:s|ed|ent(?:ly)?|ences?|ing)?|icult(?:y|ies)?)\b/gi,
+  /\b(coff) (ees?)\b/gi,
+  /\b(traff) (ic(?:king)?)\b/gi,
+  /\b(giraff) (es?)\b/gi,
+  /\b(aff) (ord(?:s|ed|ing|able)?|ect(?:s|ed|ing|ions?)?|airs?)\b/gi,
+  /\b(eff) (orts?|ect(?:s|ed|ing|ive(?:ly)?)?|ic(?:ient(?:ly)?|iency))\b/gi,
+  /\b(fift) (y|h|een(?:th)?|ies|ieth)\b/gi,
+  /\b(eiff) (el)\b/gi,
+];
+
+/**
+ * Normalizes raw source text before outline extraction and chunking: line
+ * endings become `\n`, the ligature breaks above are re-joined, and outer
+ * whitespace is trimmed.
+ *
+ * Ingestion runs this *once, up front*, so that character offsets computed by
+ * every consumer of the text ({@link chunkTextSpans}, section anchors in
+ * `lib/structure.ts`) refer to the same string.
+ */
+export function normalizeSourceText(text: string): string {
+  let normalized = text.replace(/\r\n?/g, "\n");
+  for (const pattern of LIGATURE_REPAIRS) {
+    normalized = normalized.replace(pattern, "$1$2");
+  }
+  return normalized.trim();
+}
+
 /** Tuning knobs for {@link chunkText}. */
 export interface ChunkOptions {
   /** Maximum characters per chunk. Defaults to 1000. */
@@ -56,8 +98,23 @@ function findBoundary(text: string, start: number, hardEnd: number): number | nu
   return null;
 }
 
+/** One chunk plus where it starts in the (normalized) source text. */
+export interface ChunkSpan {
+  /** Trimmed chunk text, never empty. */
+  content: string;
+  /**
+   * Character offset of `content`'s first character. Relative to the input
+   * *after* this function's own normalization (`\r\n` → `\n`, outer trim) —
+   * identical to the input itself when the caller already ran
+   * {@link normalizeSourceText}, which ingestion does.
+   */
+  start: number;
+}
+
 /**
- * Splits `text` into overlapping chunks suitable for embedding.
+ * Splits `text` into overlapping chunks suitable for embedding, reporting each
+ * chunk's start offset so callers can attribute chunks to document positions
+ * (e.g. the section heading most recently seen above them).
  *
  * Line endings are normalized to `\n` and the input is trimmed. Text shorter
  * than `size` yields a single chunk. Empty/whitespace-only input yields `[]`.
@@ -66,11 +123,8 @@ function findBoundary(text: string, start: number, hardEnd: number): number | nu
  * @param options See {@link ChunkOptions}.
  * @returns Non-empty, trimmed chunks in document order.
  * @throws RangeError If `overlap` is not smaller than `size` (would never advance).
- *
- * @example
- * chunkText("para one\n\npara two", { size: 12, overlap: 4 });
  */
-export function chunkText(text: string, options: ChunkOptions = {}): string[] {
+export function chunkTextSpans(text: string, options: ChunkOptions = {}): ChunkSpan[] {
   const size = options.size ?? DEFAULT_CHUNK_SIZE;
   const overlap = options.overlap ?? DEFAULT_CHUNK_OVERLAP;
 
@@ -80,17 +134,21 @@ export function chunkText(text: string, options: ChunkOptions = {}): string[] {
 
   const normalized = text.replace(/\r\n?/g, "\n").trim();
   if (normalized.length === 0) return [];
-  if (normalized.length <= size) return [normalized];
+  if (normalized.length <= size) return [{ content: normalized, start: 0 }];
 
-  const chunks: string[] = [];
+  const spans: ChunkSpan[] = [];
   let start = 0;
 
   while (start < normalized.length) {
     const hardEnd = Math.min(start + size, normalized.length);
     const end = hardEnd < normalized.length ? findBoundary(normalized, start, hardEnd) ?? hardEnd : hardEnd;
 
-    const chunk = normalized.slice(start, end).trim();
-    if (chunk.length > 0) chunks.push(chunk);
+    const slice = normalized.slice(start, end);
+    const chunk = slice.trim();
+    // Trimming moves the chunk's true start past any leading whitespace in the slice.
+    if (chunk.length > 0) {
+      spans.push({ content: chunk, start: start + (slice.length - slice.trimStart().length) });
+    }
 
     if (end >= normalized.length) break;
     // `Math.max(..., start + 1)` guarantees forward progress even if a boundary
@@ -98,7 +156,18 @@ export function chunkText(text: string, options: ChunkOptions = {}): string[] {
     start = Math.max(end - overlap, start + 1);
   }
 
-  return chunks;
+  return spans;
+}
+
+/**
+ * Splits `text` into overlapping chunks suitable for embedding.
+ * Convenience over {@link chunkTextSpans} for callers that don't need offsets.
+ *
+ * @example
+ * chunkText("para one\n\npara two", { size: 12, overlap: 4 });
+ */
+export function chunkText(text: string, options: ChunkOptions = {}): string[] {
+  return chunkTextSpans(text, options).map((span) => span.content);
 }
 
 /**

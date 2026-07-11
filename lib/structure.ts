@@ -177,6 +177,170 @@ export function extractSections(text: string): DocumentSection[] {
   return sections;
 }
 
+/** One heading occurrence at a known position in the source text. */
+export interface SectionAnchor {
+  /** Character offset of the heading line's first character. */
+  offset: number;
+  section: DocumentSection;
+}
+
+/** Guards against pathological input producing an enormous anchor list. */
+const MAX_ANCHORS = 5000;
+
+/** A line that is *only* a division label — the `Unit` of a split heading. */
+const BARE_LABEL_LINE = new RegExp(`^(${SECTION_KINDS.join("|")})$`, "i");
+
+/** A line that is only a division number — the `1` of a split heading. */
+const ORDINAL_LINE = /^\d{1,4}$/;
+
+/** An exercises marker following a bare label: `Exercises 1`, or the same in table junk. */
+const EXERCISES_LINE = /\bexercises\b/i;
+
+/** Non-empty lines examined after a bare label before giving up on the split heading. */
+const SPLIT_HEADING_LOOKAHEAD = 4;
+
+/**
+ * Reads a heading that PDF conversion split across lines:
+ *
+ *     Unit
+ *     Present continuous (I am doing)
+ *     1
+ *
+ * and its exercises-page sibling (`Unit` / `Exercises 1`). Title lines are
+ * whatever sits between the label and the ordinal; the exercises form takes
+ * the last number on the marker line, which survives even when the line is
+ * table debris (`| Exercises |  |  | 2 |`).
+ */
+function readSplitHeading(
+  kind: SectionKind,
+  lines: readonly string[],
+  labelIndex: number
+): DocumentSection | null {
+  const titleParts: string[] = [];
+  let scanned = 0;
+
+  for (let index = labelIndex + 1; index < lines.length && scanned < SPLIT_HEADING_LOOKAHEAD; index++) {
+    const line = cleanHeading(lines[index]);
+    if (line.length === 0) continue;
+    scanned++;
+
+    if (ORDINAL_LINE.test(line)) {
+      const ordinal = Number.parseInt(line, 10);
+      return { kind, ordinal, title: titleParts.join(" ").slice(0, 200) || `${kind} ${ordinal}` };
+    }
+
+    if (EXERCISES_LINE.test(line)) {
+      const numbers = line.match(/\d{1,4}/g);
+      if (!numbers) return null;
+      const ordinal = Number.parseInt(numbers[numbers.length - 1], 10);
+      return { kind, ordinal, title: `${kind} ${ordinal}` };
+    }
+
+    titleParts.push(line);
+  }
+
+  // Title but no number: still a real division boundary, just anonymous.
+  return titleParts.length > 0
+    ? { kind, ordinal: null, title: titleParts.join(" ").slice(0, 200) }
+    : null;
+}
+
+/**
+ * Finds every heading *occurrence* in `text` with its character offset.
+ *
+ * Unlike {@link extractSections} this does not deduplicate: a book repeats
+ * `UNIT 19` in its body, its exercises, and its answer key, and each repeat
+ * genuinely marks "the text below is about unit 19". Chunks are attributed to
+ * the nearest anchor above them, so keeping every occurrence keeps that
+ * attribution locally correct instead of pointing an answer-key chunk at a
+ * heading hundreds of pages earlier.
+ */
+export function locateSectionAnchors(text: string): SectionAnchor[] {
+  const lines = text.split("\n");
+  const anchors: SectionAnchor[] = [];
+  let offset = 0;
+
+  for (let index = 0; index < lines.length && anchors.length < MAX_ANCHORS; index++) {
+    const rawLine = lines[index];
+    const headingMatch = MARKDOWN_HEADING.exec(rawLine);
+    const candidate = cleanHeading(headingMatch ? headingMatch[1] : rawLine);
+
+    if (candidate.length > 0) {
+      const labelled = matchLabelled(candidate);
+      const bareLabel = labelled ? null : BARE_LABEL_LINE.exec(candidate);
+      const split = bareLabel
+        ? readSplitHeading(bareLabel[1].toLowerCase() as SectionKind, lines, index)
+        : null;
+
+      const section =
+        labelled ??
+        split ??
+        (headingMatch
+          ? { kind: "heading" as const, ordinal: null, title: candidate.slice(0, 200) }
+          : null);
+
+      if (section) anchors.push({ offset, section });
+    }
+
+    offset += rawLine.length + 1;
+  }
+
+  return anchors;
+}
+
+/**
+ * Canonical titles by `kind:ordinal`, taken from an outline produced by
+ * {@link extractDocumentOutline}. Bare labels (`UNIT 16` and nothing more)
+ * carry no title and are skipped; the first informative title per division wins.
+ *
+ * Titles are tidied for display: a leading restatement of the label
+ * (`Appendix 7 American English` → `American English`) and a trailing page
+ * number — both artefacts of heading lines lifted from a contents page — are
+ * stripped, so {@link formatSectionPath} can prepend the label without
+ * duplicating it.
+ */
+export function buildSectionTitleMap(sections: readonly DocumentSection[]): Map<string, string> {
+  const titles = new Map<string, string>();
+  for (const section of sections) {
+    if (section.ordinal === null || isBareLabel(section)) continue;
+
+    const title = section.title
+      .replace(new RegExp(`^${section.kind}\\s+${section.ordinal}\\s*[:.–—-]?\\s*`, "i"), "")
+      .replace(/\s+\d{1,4}$/, "")
+      .trim();
+    if (title.length < 2) continue;
+
+    const key = `${section.kind}:${section.ordinal}`;
+    if (!titles.has(key)) titles.set(key, title);
+  }
+  return titles;
+}
+
+/** Keeps a section path short enough to prepend to every chunk it labels. */
+const SECTION_PATH_MAX = 120;
+
+/**
+ * Renders a heading occurrence as a human-readable path segment for chunk
+ * attribution — `Unit 19: They're going to run out of petrol` — preferring the
+ * outline's canonical title over the anchor's own line. Body headings are
+ * routinely mangled by PDF conversion (a bare `UNIT 19`, or the unit number
+ * fused onto exercise text), while the outline's titles were reconciled with
+ * the contents page and are the best known name for the division.
+ */
+export function formatSectionPath(
+  section: DocumentSection,
+  titles: ReadonlyMap<string, string>
+): string {
+  if (section.ordinal === null) return section.title.slice(0, SECTION_PATH_MAX);
+
+  const label = `${section.kind[0].toUpperCase()}${section.kind.slice(1)} ${section.ordinal}`;
+  const title =
+    titles.get(`${section.kind}:${section.ordinal}`) ??
+    (isBareLabel(section) ? "" : section.title);
+
+  return title ? `${label}: ${title}`.slice(0, SECTION_PATH_MAX) : label;
+}
+
 /** Lines from the top of a document searched for a contents page. */
 const CONTENTS_SCAN_LINES = 4000;
 

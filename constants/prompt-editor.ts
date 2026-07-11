@@ -86,6 +86,9 @@ export const PANEL_LAYOUT_STORAGE_KEY = "chosen-panel-layout";
 /** localStorage key for the persisted active right-panel section. */
 export const RIGHT_SECTION_STORAGE_KEY = "chosen-right-section";
 
+/** localStorage key for the persisted selected project (left panel). */
+export const SELECTED_PROJECT_STORAGE_KEY = "chosen-selected-project";
+
 /** Stable panel ids — used both for layout persistence and imperative resize. */
 export const PANEL_IDS = {
   left: "pe-left",

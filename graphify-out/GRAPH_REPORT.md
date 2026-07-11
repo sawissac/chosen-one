@@ -1,16 +1,16 @@
 # Graph Report - chosen-one  (2026-07-11)
 
 ## Corpus Check
-- 131 files · ~98,153 words
+- 133 files · ~101,061 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 1635 nodes · 2632 edges · 59 communities (44 shown, 15 thin omitted)
+- 1655 nodes · 2688 edges · 56 communities (41 shown, 15 thin omitted)
 - Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS · INFERRED: 9 edges (avg confidence: 0.77)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `83b9de78`
+- Built from commit: `1781bc67`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -52,25 +52,22 @@
 - [[_COMMUNITY_Community 34|Community 34]]
 - [[_COMMUNITY_Community 35|Community 35]]
 - [[_COMMUNITY_Community 36|Community 36]]
-- [[_COMMUNITY_Community 37|Community 37]]
 - [[_COMMUNITY_Community 38|Community 38]]
 - [[_COMMUNITY_Community 39|Community 39]]
+- [[_COMMUNITY_Community 40|Community 40]]
 - [[_COMMUNITY_Community 41|Community 41]]
 - [[_COMMUNITY_Community 42|Community 42]]
 - [[_COMMUNITY_Community 43|Community 43]]
 - [[_COMMUNITY_Community 44|Community 44]]
 - [[_COMMUNITY_Community 45|Community 45]]
-- [[_COMMUNITY_Community 46|Community 46]]
-- [[_COMMUNITY_Community 47|Community 47]]
 - [[_COMMUNITY_Community 48|Community 48]]
+- [[_COMMUNITY_Community 49|Community 49]]
+- [[_COMMUNITY_Community 50|Community 50]]
 - [[_COMMUNITY_Community 51|Community 51]]
 - [[_COMMUNITY_Community 52|Community 52]]
 - [[_COMMUNITY_Community 53|Community 53]]
 - [[_COMMUNITY_Community 54|Community 54]]
 - [[_COMMUNITY_Community 55|Community 55]]
-- [[_COMMUNITY_Community 56|Community 56]]
-- [[_COMMUNITY_Community 57|Community 57]]
-- [[_COMMUNITY_Community 58|Community 58]]
 
 ## God Nodes (most connected - your core abstractions)
 1. `cn()` - 103 edges
@@ -101,7 +98,7 @@
 - **Approved Animation Tool Stack** — interaction_animation_requirements_tailwindanimatecss, interaction_animation_requirements_radixui, interaction_animation_requirements_vaul, interaction_animation_requirements_sonner, interaction_animation_requirements_motion, interaction_animation_requirements_d3 [EXTRACTED 1.00]
 - **Motion Design Token Set** — interaction_animation_requirements_token_duration_instant, interaction_animation_requirements_token_duration_fast, interaction_animation_requirements_token_duration_base, interaction_animation_requirements_token_duration_slow, interaction_animation_requirements_token_ease_standard, interaction_animation_requirements_token_ease_accelerate, interaction_animation_requirements_token_ease_spring [EXTRACTED 1.00]
 
-## Communities (59 total, 15 thin omitted)
+## Communities (56 total, 15 thin omitted)
 
 ### Community 0 - "Interaction Animation Stack"
 Cohesion: 0.02
@@ -120,44 +117,44 @@ Cohesion: 0.02
 Nodes (106): AggregatePromptConnection, GetPromptConnectionAggregateType, GetPromptConnectionGroupByPayload, Prisma__PromptConnectionClient, PromptConnectionAggregateArgs, PromptConnectionCountAggregateInputType, PromptConnectionCountAggregateOutputType, PromptConnectionCountArgs (+98 more)
 
 ### Community 4 - "App Layout Internals"
-Cohesion: 0.02
-Nodes (97): AggregateDocumentChunk, DocumentChunkAggregateArgs, DocumentChunkAvgAggregateInputType, DocumentChunkAvgAggregateOutputType, DocumentChunkAvgOrderByAggregateInput, DocumentChunkCountAggregateInputType, DocumentChunkCountAggregateOutputType, DocumentChunkCountArgs (+89 more)
+Cohesion: 0.05
+Nodes (63): AddDocumentDialog(), AddDocumentDialogProps, ApiKeysDialogProps, KeyFormFields, AvatarGridProps, AvatarPickerDialog(), AvatarPickerDialogProps, ChatModelPicker() (+55 more)
 
 ### Community 5 - "Layout Font Semantics"
 Cohesion: 0.02
-Nodes (92): AggregateDocument, Document$chunksArgs, DocumentAggregateArgs, DocumentCountAggregateInputType, DocumentCountAggregateOutputType, DocumentCountArgs, DocumentCountOrderByAggregateInput, DocumentCountOutputType (+84 more)
+Nodes (97): AggregateDocumentChunk, DocumentChunkAggregateArgs, DocumentChunkAvgAggregateInputType, DocumentChunkAvgAggregateOutputType, DocumentChunkAvgOrderByAggregateInput, DocumentChunkCountAggregateInputType, DocumentChunkCountAggregateOutputType, DocumentChunkCountArgs (+89 more)
 
 ### Community 6 - "PostCSS Config"
-Cohesion: 0.06
-Nodes (70): apiError(), apiErrorFromException(), apiSuccess(), ChatMessage, lastUserMessage(), ModelChatMessage, POST(), GET() (+62 more)
+Cohesion: 0.02
+Nodes (92): AggregateDocument, Document$chunksArgs, DocumentAggregateArgs, DocumentCountAggregateInputType, DocumentCountAggregateOutputType, DocumentCountArgs, DocumentCountOrderByAggregateInput, DocumentCountOutputType (+84 more)
 
 ### Community 7 - "ESLint Config"
+Cohesion: 0.06
+Nodes (66): apiError(), apiErrorFromException(), apiSuccess(), ChatMessage, lastUserMessage(), ModelChatMessage, POST(), GET() (+58 more)
+
+### Community 8 - "Next.js Config"
 Cohesion: 0.02
 Nodes (88): AggregateProjectApiKeys, GetProjectApiKeysAggregateType, GetProjectApiKeysGroupByPayload, Prisma__ProjectApiKeysClient, ProjectApiKeys$globalApiKeysArgs, ProjectApiKeysAggregateArgs, ProjectApiKeysCountAggregateInputType, ProjectApiKeysCountAggregateOutputType (+80 more)
 
-### Community 8 - "Next.js Config"
+### Community 9 - "Home Page Internals"
 Cohesion: 0.03
 Nodes (72): AggregateGlobalApiKeys, GetGlobalApiKeysAggregateType, GetGlobalApiKeysGroupByPayload, GlobalApiKeys$projectKeysArgs, GlobalApiKeysAggregateArgs, GlobalApiKeysCountAggregateInputType, GlobalApiKeysCountAggregateOutputType, GlobalApiKeysCountArgs (+64 more)
 
-### Community 9 - "Home Page Internals"
+### Community 10 - "Motion & Accessibility Principles"
+Cohesion: 0.06
+Nodes (55): API, IN_FLIGHT_SUMMARY_STATUSES, EMPTY_CONNECTIONS, EMPTY_DOCUMENTS, EMPTY_PROJECTS, EMPTY_PROMPTS, canUseStorage(), loadPanelLayout() (+47 more)
+
+### Community 11 - "Next.js Env Types"
 Cohesion: 0.04
 Nodes (54): AggregateProfile, GetProfileAggregateType, GetProfileGroupByPayload, Prisma__ProfileClient, ProfileAggregateArgs, ProfileCountAggregateInputType, ProfileCountAggregateOutputType, ProfileCountArgs (+46 more)
 
-### Community 10 - "Motion & Accessibility Principles"
+### Community 12 - "PostCSS Plugin Doc"
 Cohesion: 0.05
 Nodes (52): AGENTS.md Next.js 16 Breaking-Changes Notice, Build Instructions, JSDoc Documentation Requirement, Weekly project_structure.md Update Rule, CLAUDE.md Project Rules, Feature Barrel Export Pattern, Rules for Building Features, State Access Only Via Hooks Pattern (+44 more)
 
-### Community 11 - "Next.js Env Types"
-Cohesion: 0.09
-Nodes (37): SaveToPromptButton(), ProjectFormDialog(), ProjectFormValues, ProjectRow(), MarkdownEditorInner(), MarkdownEditorProps, cn(), AlertDialog() (+29 more)
-
-### Community 12 - "PostCSS Plugin Doc"
-Cohesion: 0.1
-Nodes (32): ChatModelPicker(), ChatModelPickerProps, ModelEntry, ModelsByProvider, PROVIDER_LABELS, ChatMessage, Provider, EmbeddingSettingsDialog() (+24 more)
-
 ### Community 13 - "ESLint Config Doc"
-Cohesion: 0.11
-Nodes (22): AddDocumentDialogProps, ApiKeysDialogProps, KeyFormFields, ProjectFormDialogProps, defaultModelFor(), initialModel(), isChatProviderId(), ModelEntry (+14 more)
+Cohesion: 0.06
+Nodes (39): SaveToPromptButton(), ProjectRow(), MarkdownEditorInner(), MarkdownEditorProps, cn(), AlertDialogMedia(), AlertDialogOverlay(), Avatar() (+31 more)
 
 ### Community 14 - "Next.js Config Doc"
 Cohesion: 0.05
@@ -168,121 +165,109 @@ Cohesion: 0.06
 Nodes (30): app/ — Routes only, code:text (<project>/), components/ — Shared UI, constants/ — Static values, Current assets, Current components, Current constants, Current features (+22 more)
 
 ### Community 16 - "Vercel Logo Asset"
-Cohesion: 0.12
-Nodes (23): API, EMPTY_CONNECTIONS, EMPTY_PROJECTS, EMPTY_PROMPTS, Envelope, useAppSelector, ChatAuthor, ConnectionDTO (+15 more)
+Cohesion: 0.14
+Nodes (26): ingestDocument(), prepareDocument(), BARE_LABEL_LINE, buildSectionTitleMap(), cleanHeading(), cleanTitle(), DocumentSection, dominantNumberedKind() (+18 more)
 
 ### Community 17 - "Next.js Logo Asset"
 Cohesion: 0.11
-Nodes (19): ApiKeysDialog(), Pane(), SECTION_ICONS, ThemeToggle(), DropdownMenu(), DropdownMenuCheckboxItem(), DropdownMenuContent(), DropdownMenuItem() (+11 more)
-
-### Community 18 - "Globe Icon Asset"
-Cohesion: 0.15
-Nodes (20): ChatSection(), CombinedSection(), CombinedViewProps, FlowCanvasInner(), PromptEditorSection(), PromptTabsSection(), SectionHeader(), SavePromptForm() (+12 more)
-
-### Community 19 - "Window Icon Asset"
-Cohesion: 0.11
 Nodes (22): buildFactsContext(), collectKnowledgeBaseFacts(), CorpusStats, countTermMatches(), DocumentStructure, DocumentSummary, DocumentSummaryText, getDocumentStructure() (+14 more)
 
-### Community 20 - "Community 20"
+### Community 18 - "Globe Icon Asset"
 Cohesion: 0.08
 Nodes (24): DocumentChunkScalarFieldEnum, DocumentScalarFieldEnum, GlobalApiKeysScalarFieldEnum, JsonNullValueFilter, ModelName, NullableJsonNullValueInput, NullsOrder, NullTypes (+16 more)
 
+### Community 19 - "Window Icon Asset"
+Cohesion: 0.15
+Nodes (15): ApiKeysDialog(), Pane(), SECTION_ICONS, DocumentRow(), isChatProviderId(), KnowledgePanel(), SUMMARY_BADGE, SummaryFailure() (+7 more)
+
+### Community 20 - "Community 20"
+Cohesion: 0.19
+Nodes (13): ProjectFormDialog(), ProjectFormValues, MarkdownEditor, AlertDialog(), AlertDialogAction(), AlertDialogCancel(), AlertDialogContent(), AlertDialogDescription() (+5 more)
+
 ### Community 21 - "Community 21"
-Cohesion: 0.11
-Nodes (15): CenterTabbar(), CenterTabbarProps, TabButton(), CombinedView(), FlowCanvas(), nodeTypes, PromptNode, PromptNodeComponent() (+7 more)
+Cohesion: 0.14
+Nodes (19): RagError, augmentSystemPrompt(), batched(), buildRagContext(), countProjectChunks(), embedPreparedChunks(), IngestedDocument, PreparedChunk (+11 more)
 
 ### Community 22 - "Community 22"
-Cohesion: 0.17
-Nodes (18): ingestDocument(), cleanHeading(), cleanTitle(), DocumentSection, dominantNumberedKind(), extractContents(), extractDocumentOutline(), extractSections() (+10 more)
+Cohesion: 0.15
+Nodes (14): CenterTabbar(), CenterTabbarProps, TabButton(), CombinedView(), CombinedViewProps, nodeTypes, PromptNode, combinePrompts() (+6 more)
 
 ### Community 23 - "Community 23"
-Cohesion: 0.16
-Nodes (15): resolveProjectChatConfig(), BOUNDARY_SEPARATORS, ChunkOptions, chunkText(), findBoundary(), reassembleChunks(), stripOverlap(), RagError (+7 more)
-
-### Community 24 - "Community 24"
-Cohesion: 0.15
-Nodes (12): AddDocumentDialog(), DocumentRow(), isChatProviderId(), KnowledgePanel(), SUMMARY_BADGE, SummaryFailure(), SummarizeModelDialog(), useDocuments() (+4 more)
-
-### Community 25 - "Community 25"
-Cohesion: 0.14
-Nodes (14): IN_FLIGHT_SUMMARY_STATUSES, EMPTY_DOCUMENTS, promptApi, DocumentChunkDTO, DocumentDetailDTO, DocumentDTO, DocumentSourceType, DocumentSummaryFields (+6 more)
-
-### Community 26 - "Community 26"
 Cohesion: 0.11
 Nodes (17): 1. Stack Constraints, 2. Motion Tokens (define once, reuse), 3. Device-Specific Behavior, 4. Component Interaction Specs, 5. Loading & Async (mutations: assign, transfer, role change, domain update), 6. Accessibility — non-negotiable, 7. Performance Budget, 8. Definition of Done (+9 more)
 
-### Community 27 - "Community 27"
+### Community 24 - "Community 24"
 Cohesion: 0.18
 Nodes (13): RetrievalMode, firstHitRank(), GoldenQuestion, GoldenSet, loadGoldenSet(), main(), ModeResult, normalize() (+5 more)
 
-### Community 28 - "Community 28"
-Cohesion: 0.2
-Nodes (12): canUseStorage(), loadPanelLayout(), loadRightSection(), PanelLayout, savePanelLayout(), saveRightSection(), VALID_SECTIONS, initialState (+4 more)
+### Community 25 - "Community 25"
+Cohesion: 0.21
+Nodes (14): ChatSection(), CombinedSection(), FlowCanvas(), FlowCanvasInner(), InspectorPanel(), ProjectPanel(), PromptTabsSection(), SavePromptForm() (+6 more)
 
-### Community 29 - "Community 29"
+### Community 26 - "Community 26"
+Cohesion: 0.18
+Nodes (8): PromptEditorSection(), SectionHeader(), PANEL_IDS, PROMPT_ROLES, RIGHT_SECTIONS, Theme, useTheme(), PromptRole
+
+### Community 27 - "Community 27"
 Cohesion: 0.21
 Nodes (13): AggregateFact, classifyRagIntent(), CORPUS_NOUNS, extractSectionRefs(), extractTerms(), isUsableTerm(), parseOrdinalSpec(), RagIntent (+5 more)
 
-### Community 30 - "Community 30"
-Cohesion: 0.22
-Nodes (8): AvatarGridProps, AvatarPickerDialog(), AvatarPickerDialogProps, Tabs(), TabsContent(), TabsList(), tabsListVariants, TabsTrigger()
-
-### Community 31 - "Community 31"
+### Community 28 - "Community 28"
 Cohesion: 0.19
 Nodes (8): geistMono, geistSans, metadata, AppProviders(), StoreProvider(), makeStore(), Toaster(), TooltipProvider()
 
+### Community 29 - "Community 29"
+Cohesion: 0.24
+Nodes (12): assertDimensions(), batched(), buildProviderOptions(), EmbedArgs, EMBEDDING_BATCH_SIZE, EmbeddingKeys, EmbeddingTask, embedDocuments() (+4 more)
+
+### Community 30 - "Community 30"
+Cohesion: 0.38
+Nodes (6): PromptNodeComponent(), getRoleMeta(), Markdown(), MarkdownProps, Badge(), badgeVariants
+
+### Community 31 - "Community 31"
+Cohesion: 0.25
+Nodes (10): BOUNDARY_SEPARATORS, ChunkOptions, ChunkSpan, chunkText(), chunkTextSpans(), findBoundary(), LIGATURE_REPAIRS, normalizeSourceText() (+2 more)
+
 ### Community 32 - "Community 32"
-Cohesion: 0.23
-Nodes (11): augmentSystemPrompt(), buildRagContext(), countProjectChunks(), IngestedDocument, ProjectEmbeddingConfig, RagAugmentation, resolveProjectEmbeddingConfig(), retrieveChunks() (+3 more)
-
-### Community 33 - "Community 33"
-Cohesion: 0.29
-Nodes (7): InspectorPanel(), ProjectPanel(), useRestoreRightSection(), PromptEditor(), ResizableHandle(), ResizablePanel(), ResizablePanelGroup()
-
-### Community 34 - "Community 34"
 Cohesion: 0.25
 Nodes (9): Next.js Generated Type Declarations, Home Page Component, pnpm Workspace Config, create-next-app, README, Geist Font, Next.js Documentation, Learn Next.js Tutorial (+1 more)
 
-### Community 35 - "Community 35"
+### Community 33 - "Community 33"
 Cohesion: 0.25
 Nodes (7): code:bash (npm run dev), code:bash (pnpm docker:up        # pgvector/pgvector:pg15), Database, Deploy on Vercel, Getting Started, Knowledge base (RAG), Learn More
 
-### Community 36 - "Community 36"
+### Community 34 - "Community 34"
 Cohesion: 0.29
 Nodes (4): config, LogOptions, PrismaClient, PrismaClientConstructor
 
-### Community 37 - "Community 37"
+### Community 35 - "Community 35"
 Cohesion: 0.29
 Nodes (6): Imports & boundaries, Naming & shape, Reference: Tool Builder, Rules for building features, Shared domain, State
 
-### Community 38 - "Community 38"
+### Community 36 - "Community 36"
 Cohesion: 0.53
 Nodes (5): derivePromptTitle(), MARKDOWN_NOISE, stripInlineMarks(), truncate(), unwrapLinks()
 
 ### Community 39 - "Community 39"
-Cohesion: 0.53
-Nodes (4): useAppStore, AppDispatch, AppStore, RootState
-
-### Community 42 - "Community 42"
 Cohesion: 0.67
 Nodes (3): Geist Mono Font Variable, Geist Sans Font Variable, RootLayout Component
 
 ## Knowledge Gaps
-- **1118 isolated node(s):** `config`, `eslintConfig`, `nextConfig`, `FlowNodeState`, `ChatAuthor` (+1113 more)
+- **1124 isolated node(s):** `config`, `eslintConfig`, `nextConfig`, `FlowNodeState`, `ChatAuthor` (+1119 more)
   These have ≤1 connection - possible missing edges or undocumented components.
 - **15 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Boolean` connect `Community 24` to `Project Convention Rules`?**
-  _High betweenness centrality (0.106) - this node is a cross-community bridge._
-- **Why does `KnowledgePanel()` connect `Community 24` to `Next.js Logo Asset`, `PostCSS Plugin Doc`?**
-  _High betweenness centrality (0.106) - this node is a cross-community bridge._
-- **Why does `cn()` connect `Next.js Env Types` to `Community 33`, `PostCSS Plugin Doc`, `ESLint Config Doc`, `Next.js Logo Asset`, `Globe Icon Asset`, `Community 21`, `Community 24`, `Community 30`?**
-  _High betweenness centrality (0.035) - this node is a cross-community bridge._
+- **Why does `Boolean` connect `Window Icon Asset` to `Project Convention Rules`?**
+  _High betweenness centrality (0.103) - this node is a cross-community bridge._
+- **Why does `KnowledgePanel()` connect `Window Icon Asset` to `App Layout Internals`?**
+  _High betweenness centrality (0.103) - this node is a cross-community bridge._
+- **Why does `cn()` connect `ESLint Config Doc` to `App Layout Internals`, `Window Icon Asset`, `Community 20`, `Community 22`, `Community 25`, `Community 26`, `Community 30`?**
+  _High betweenness centrality (0.034) - this node is a cross-community bridge._
 - **What connects `config`, `eslintConfig`, `nextConfig` to the rest of the system?**
-  _1118 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _1124 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Interaction Animation Stack` be split into smaller, more focused modules?**
   _Cohesion score 0.02 - nodes in this community are weakly interconnected._
 - **Should `Project Convention Rules` be split into smaller, more focused modules?**

@@ -118,11 +118,16 @@ model DocumentChunk {
   id         String   @id @default(cuid())
   content    String
   chunkIndex Int
+  /// Human-readable path of the section this chunk falls under, e.g.
+  /// "Unit 19: will/shall". Derived at ingest from the nearest heading above the
+  /// chunk (lib/structure.ts). Prepended to the text before *embedding* and
+  /// folded into `tsv`, so both search arms know what the chunk is about.
+  sectionPath String?
   /// 768-dim vector. Prisma cannot type pgvector columns, hence Unsupported.
   embedding  Unsupported("vector(768)")?
-  /// Full-text search vector, GENERATED ALWAYS from `content` by Postgres
-  /// (english config) and GIN-indexed. Feeds the BM25-style arm of hybrid
-  /// retrieval (see lib/rag.ts). Like `embedding`, invisible to the typed client.
+  /// Full-text search vector, GENERATED ALWAYS from `sectionPath` + `content`
+  /// by Postgres (english config) and GIN-indexed. Feeds the BM25-style arm of
+  /// hybrid retrieval (see lib/rag.ts). Like `embedding`, invisible to the typed client.
   tsv        Unsupported("tsvector")?
   createdAt  DateTime                    @default(now())
 

@@ -202,7 +202,7 @@ Rule: feature-only hooks stay inside feature folder, not here. Query/mutation ho
 ### Current hooks
 
 - `hooks/usePromptEditor.ts` — right-panel section + editor UI state
-- `hooks/useProjects.ts` — project list + selection + CRUD
+- `hooks/useProjects.ts` — project list + selection (persisted to localStorage) + CRUD
 - `hooks/usePrompts.ts` — prompts of a project (+ canvas sync)
 - `hooks/useConnections.ts` — prompt-graph edges
 - `hooks/useDocuments.ts` — RAG knowledge base (list / ingest / delete / retrieve)
@@ -232,7 +232,7 @@ Rule: no React imports unless wrapper hook. No business logic.
 - `lib/prisma.ts` — Prisma client singleton (pg driver adapter)
 - `lib/prompt-graph.ts` — `combinePrompts()` topological merge of the prompt graph + `gridPosition()` node placement
 - `lib/prompt-title.ts` — `derivePromptTitle()` markdown → short prompt title (used when saving a chat reply)
-- `lib/promptEditorPersistence.ts` — localStorage panel-layout persistence
+- `lib/promptEditorPersistence.ts` — localStorage persistence for editor chrome: panel layout, right-panel section, selected project
 - `lib/errors.ts` — `HttpError` / `RagError` + `getApiErrorMessage()` (no deps; imported by `app/api/api.ts`)
 - `lib/chunking.ts` — `chunkText()` overlapping text splitter for RAG + its inverse `reassembleChunks()` (used by the sections backfill, since `Document` stores no source text)
 - `lib/embeddings.ts` — embedding provider resolution (Ollama / Google, 768-dim) + batched `embedDocuments` / `embedQuery`

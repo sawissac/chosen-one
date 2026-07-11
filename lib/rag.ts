@@ -22,7 +22,7 @@
  * aggregates themselves.
  */
 
-import { chunkText } from "@/lib/chunking";
+import { chunkTextSpans, normalizeSourceText, reassembleChunks } from "@/lib/chunking";
 import {
   EMBEDDING_DIMENSIONS,
   embedDocuments,
@@ -41,7 +41,13 @@ import {
   getCorpusStats,
   type CorpusStats,
 } from "@/lib/rag-stats";
-import { extractDocumentOutline } from "@/lib/structure";
+import {
+  buildSectionTitleMap,
+  extractDocumentOutline,
+  formatSectionPath,
+  locateSectionAnchors,
+  type DocumentSection,
+} from "@/lib/structure";
 
 export { RagError };
 export type { RagIntent };
@@ -80,6 +86,8 @@ export interface RetrievedChunk {
   chunkIndex: number;
   documentId: string;
   documentTitle: string;
+  /** Section the chunk falls under, e.g. "Unit 19: will/shall". Null when unknown. */
+  sectionPath: string | null;
   /** Cosine similarity in [-1, 1]; 1 means identical direction. */
   similarity: number;
 }
@@ -151,6 +159,133 @@ export interface IngestedDocument {
   chunkCount: number;
 }
 
+/** A chunk ready for storage, attributed to the section it falls under. */
+interface PreparedChunk {
+  content: string;
+  sectionPath: string | null;
+}
+
+/** Everything derivable from a document's text alone, before any I/O. */
+interface PreparedDocument {
+  sections: DocumentSection[];
+  chunks: PreparedChunk[];
+  /**
+   * What actually gets embedded: each chunk prefixed with its section path.
+   * "This process requires light" embeds very differently when the vector knows
+   * it sits under "Unit 3: Photosynthesis". Only the embedding sees the prefix —
+   * `content` stays clean for display and reassembly, and `tsv` folds the
+   * section in via its own generated expression. The document *title* is
+   * deliberately not included: measured on the golden set, its extra tokens
+   * (often an opaque filename) diluted every vector without adding signal.
+   */
+  embedInputs: string[];
+}
+
+/**
+ * Normalizes, outlines, chunks, and section-attributes a document's text.
+ *
+ * Each chunk is attributed to the nearest heading occurrence at or above its
+ * start offset, with titles preferring the contents-page reconciliation in
+ * {@link extractDocumentOutline} over whatever mangled form the body heading had.
+ */
+function prepareDocument(content: string): PreparedDocument {
+  const normalized = normalizeSourceText(content);
+
+  const sections = extractDocumentOutline(normalized);
+  const titles = buildSectionTitleMap(sections);
+  const anchors = locateSectionAnchors(normalized);
+  const spans = chunkTextSpans(normalized);
+
+  // Spans and anchors are both in ascending offset order, so a single cursor
+  // finds each span's governing anchor without a per-span search. Attribution
+  // uses the chunk's *midpoint*: a chunk's head is overlap carried from the
+  // previous chunk, so a chunk that opens with the tail of section N but is
+  // mostly section N+1 belongs to N+1.
+  let anchorIndex = -1;
+  const chunks: PreparedChunk[] = spans.map((span) => {
+    const midpoint = span.start + Math.floor(span.content.length / 2);
+    while (anchorIndex + 1 < anchors.length && anchors[anchorIndex + 1].offset <= midpoint) {
+      anchorIndex++;
+    }
+    const sectionPath =
+      anchorIndex >= 0 ? formatSectionPath(anchors[anchorIndex].section, titles) : null;
+    return { content: span.content, sectionPath };
+  });
+
+  const embedInputs = chunks.map((chunk) =>
+    chunk.sectionPath ? `${chunk.sectionPath}\n\n${chunk.content}` : chunk.content
+  );
+
+  return { sections, chunks, embedInputs };
+}
+
+/** Embeds `embedInputs`, wrapping provider failures in a caller-facing RagError. */
+async function embedPreparedChunks(
+  config: ProjectEmbeddingConfig,
+  prepared: PreparedDocument,
+  onProgress?: (done: number, total: number) => void
+): Promise<number[][]> {
+  let embeddings: number[][];
+  try {
+    embeddings = await embedDocuments({ ...config, values: prepared.embedInputs, onProgress });
+  } catch (error) {
+    // Surface the provider's own message (bad key, model not pulled, overload)
+    // instead of collapsing it into a generic 500.
+    const reason = error instanceof Error ? error.message : "unknown error";
+    throw new RagError(
+      `Embedding failed via "${config.provider}" model "${config.modelId}": ${reason}`,
+      502
+    );
+  }
+
+  if (embeddings.length !== prepared.chunks.length) {
+    throw new RagError("Embedding provider returned a mismatched number of vectors", 502);
+  }
+  return embeddings;
+}
+
+/**
+ * Writes a document's chunk rows and their vectors inside an open transaction.
+ * Expects `embeddings[i]` to belong to `chunks[i]`.
+ */
+async function writeDocumentChunks(
+  tx: Prisma.TransactionClient,
+  args: { documentId: string; projectId: string; chunks: PreparedChunk[]; embeddings: number[][] }
+): Promise<number> {
+  const { documentId, projectId, chunks, embeddings } = args;
+
+  const rows = await tx.documentChunk.createManyAndReturn({
+    data: chunks.map((chunk, chunkIndex) => ({
+      content: chunk.content,
+      sectionPath: chunk.sectionPath,
+      chunkIndex,
+      documentId,
+      projectId,
+    })),
+    select: { id: true, chunkIndex: true },
+  });
+
+  // `embedding` is an Unsupported() column — unreachable from the typed client.
+  // Index by chunkIndex so this stays correct regardless of returned row order.
+  // Batched so a book-length document doesn't build one enormous statement.
+  for (const batch of batched(rows, VECTOR_WRITE_BATCH_SIZE)) {
+    const values = Prisma.join(
+      batch.map(
+        (row) => Prisma.sql`(${row.id}::text, ${toPgVector(embeddings[row.chunkIndex])}::vector)`
+      )
+    );
+
+    await tx.$executeRaw`
+      UPDATE document_chunks AS c
+      SET embedding = v.embedding
+      FROM (VALUES ${values}) AS v(id, embedding)
+      WHERE c.id = v.id
+    `;
+  }
+
+  return rows.length;
+}
+
 /**
  * Chunks `content`, embeds every chunk, and stores the document with its vectors.
  *
@@ -171,29 +306,10 @@ export async function ingestDocument(args: {
 
   const config = await resolveProjectEmbeddingConfig(projectId);
 
-  const chunks = chunkText(content);
-  if (chunks.length === 0) throw new RagError("`content` produced no chunks");
+  const prepared = prepareDocument(content);
+  if (prepared.chunks.length === 0) throw new RagError("`content` produced no chunks");
 
-  const sections = extractDocumentOutline(content);
-
-  // Embed outside the transaction: it is the slow, network-bound step and must
-  // not hold a database transaction open.
-  let embeddings: number[][];
-  try {
-    embeddings = await embedDocuments({ ...config, values: chunks });
-  } catch (error) {
-    // Surface the provider's own message (bad key, model not pulled, overload)
-    // instead of collapsing it into a generic 500.
-    const reason = error instanceof Error ? error.message : "unknown error";
-    throw new RagError(
-      `Embedding failed via "${config.provider}" model "${config.modelId}": ${reason}`,
-      502
-    );
-  }
-
-  if (embeddings.length !== chunks.length) {
-    throw new RagError("Embedding provider returned a mismatched number of vectors", 502);
-  }
+  const embeddings = await embedPreparedChunks(config, prepared);
 
   return prisma.$transaction(
     async (tx) => {
@@ -201,38 +317,75 @@ export async function ingestDocument(args: {
         // Sections come from the *raw* text, before chunking. Extracting them
         // later from the stored chunks would miss any heading a chunk boundary
         // happened to split.
-        data: { projectId, title, sourceType, sections },
+        data: { projectId, title, sourceType, sections: prepared.sections },
       });
 
-      const rows = await tx.documentChunk.createManyAndReturn({
-        data: chunks.map((chunkContent, chunkIndex) => ({
-          content: chunkContent,
-          chunkIndex,
-          documentId: document.id,
-          projectId,
-        })),
-        select: { id: true, chunkIndex: true },
+      const chunkCount = await writeDocumentChunks(tx, {
+        documentId: document.id,
+        projectId,
+        chunks: prepared.chunks,
+        embeddings,
       });
 
-      // `embedding` is an Unsupported() column — unreachable from the typed client.
-      // Index by chunkIndex so this stays correct regardless of returned row order.
-      // Batched so a book-length document doesn't build one enormous statement.
-      for (const batch of batched(rows, VECTOR_WRITE_BATCH_SIZE)) {
-        const values = Prisma.join(
-          batch.map(
-            (row) => Prisma.sql`(${row.id}::text, ${toPgVector(embeddings[row.chunkIndex])}::vector)`
-          )
-        );
+      return { ...document, chunkCount };
+    },
+    { timeout: INGEST_TRANSACTION_TIMEOUT_MS, maxWait: INGEST_TRANSACTION_MAX_WAIT_MS }
+  );
+}
 
-        await tx.$executeRaw`
-          UPDATE document_chunks AS c
-          SET embedding = v.embedding
-          FROM (VALUES ${values}) AS v(id, embedding)
-          WHERE c.id = v.id
-        `;
-      }
+/**
+ * Re-runs the ingestion pipeline for a document that is already stored, using
+ * the reassembled chunk text as the source (no `content` column exists — the
+ * chunks *are* the document). Exists so pipeline improvements — text repairs,
+ * section attribution, contextual embedding — can reach documents ingested
+ * before those improvements shipped, without asking the user to re-upload.
+ *
+ * The document row (id, title, timestamps) survives; its sections, chunks, and
+ * vectors are rebuilt. Like ingestion, embedding runs before the transaction
+ * opens, so the old chunks stay queryable until the swap commits atomically.
+ */
+export async function reingestDocument(
+  documentId: string,
+  onProgress?: (done: number, total: number) => void
+): Promise<IngestedDocument> {
+  const document = await prisma.document.findUnique({
+    where: { id: documentId },
+    select: { id: true, projectId: true, title: true },
+  });
+  if (!document) throw new RagError("Document not found", 404);
 
-      return { ...document, chunkCount: rows.length };
+  const existing = await prisma.documentChunk.findMany({
+    where: { documentId },
+    orderBy: { chunkIndex: "asc" },
+    select: { content: true },
+  });
+  if (existing.length === 0) throw new RagError("Document has no chunks to rebuild from");
+
+  const content = reassembleChunks(existing.map((chunk) => chunk.content));
+
+  const config = await resolveProjectEmbeddingConfig(document.projectId);
+  const prepared = prepareDocument(content);
+  if (prepared.chunks.length === 0) throw new RagError("Reassembled content produced no chunks");
+
+  const embeddings = await embedPreparedChunks(config, prepared, onProgress);
+
+  return prisma.$transaction(
+    async (tx) => {
+      await tx.documentChunk.deleteMany({ where: { documentId } });
+
+      const updated = await tx.document.update({
+        where: { id: documentId },
+        data: { sections: prepared.sections },
+      });
+
+      const chunkCount = await writeDocumentChunks(tx, {
+        documentId,
+        projectId: document.projectId,
+        chunks: prepared.chunks,
+        embeddings,
+      });
+
+      return { ...updated, chunkCount };
     },
     { timeout: INGEST_TRANSACTION_TIMEOUT_MS, maxWait: INGEST_TRANSACTION_MAX_WAIT_MS }
   );
@@ -303,6 +456,7 @@ export async function retrieveChunks(args: {
         c."content",
         c."chunkIndex",
         c."documentId",
+        c."sectionPath",
         d."title" AS "documentTitle",
         1 - (c."embedding" <=> ${queryVector}::vector) AS "similarity"
       FROM "document_chunks" AS c
@@ -348,6 +502,7 @@ export async function retrieveChunks(args: {
       c."content",
       c."chunkIndex",
       c."documentId",
+      c."sectionPath",
       d."title" AS "documentTitle",
       1 - (c."embedding" <=> ${queryVector}::vector) AS "similarity"
     FROM "vec"
@@ -387,10 +542,10 @@ export async function countProjectChunks(projectId: string): Promise<number> {
 export function buildRagContext(chunks: RetrievedChunk[], corpus?: CorpusStats): string {
   if (chunks.length === 0) return "";
 
-  const sections = chunks.map(
-    (chunk, index) =>
-      `### Source ${index + 1}: ${chunk.documentTitle} (chunk ${chunk.chunkIndex})\n${chunk.content}`
-  );
+  const sections = chunks.map((chunk, index) => {
+    const where = chunk.sectionPath ? ` — ${chunk.sectionPath}` : "";
+    return `### Source ${index + 1}: ${chunk.documentTitle}${where} (chunk ${chunk.chunkIndex})\n${chunk.content}`;
+  });
 
   const scope = corpus
     ? `the ${chunks.length} chunks most semantically similar to the user's question, out of ${corpus.chunkCount} chunk(s) across ${corpus.documentCount} document(s)`
