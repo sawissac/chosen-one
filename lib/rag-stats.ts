@@ -13,7 +13,6 @@
  * questions this module was written to answer.
  */
 
-import type { SummaryStatus } from "@/lib/generated/prisma/enums";
 import { prisma } from "@/lib/prisma";
 import type { AggregateFact, SectionRef } from "@/lib/rag-intent";
 import { summariseSections, type DocumentSection, type SectionKindSummary } from "@/lib/structure";
@@ -61,14 +60,6 @@ export interface TermMatch {
   documents: TermMatchDocument[];
 }
 
-/** One document's precomputed whole-document summary, with its readiness. */
-export interface DocumentSummaryText {
-  title: string;
-  /** Null unless `status` is `ready`. */
-  summary: string | null;
-  status: SummaryStatus;
-}
-
 /** The outcome of looking up a division the query named, e.g. `unit 1`. */
 export interface ResolvedSectionRef {
   kind: string;
@@ -99,7 +90,6 @@ export interface KnowledgeBaseFacts {
     listed: DocumentSummary[];
   };
   terms?: TermMatch[];
-  summaries?: DocumentSummaryText[];
   structure?: DocumentStructure[];
 }
 
@@ -131,29 +121,6 @@ export async function listDocumentSummaries(
   });
 
   return rows.map(({ _count, ...document }) => ({ ...document, chunkCount: _count.chunks }));
-}
-
-/**
- * Every document's precomputed summary, newest first.
- *
- * Documents whose summary is not `ready` are still returned, with a null
- * `summary`. Hiding them would let the model claim a topic is absent from the
- * knowledge base when the truth is that the summary has not been generated yet —
- * exactly the false-negative the summary exists to prevent.
- */
-export async function getDocumentSummaries(projectId: string): Promise<DocumentSummaryText[]> {
-  const rows = await prisma.document.findMany({
-    where: { projectId },
-    select: { title: true, summary: true, summaryStatus: true },
-    orderBy: { createdAt: "desc" },
-    take: DOCUMENT_LIST_LIMIT,
-  });
-
-  return rows.map(({ title, summary, summaryStatus }) => ({
-    title,
-    summary,
-    status: summaryStatus,
-  }));
 }
 
 /**
@@ -282,14 +249,12 @@ export async function collectKnowledgeBaseFacts(args: {
   const wantsCorpus = facts.includes("corpusSize");
   const wantsDocuments = facts.includes("documentList");
   const wantsTerms = facts.includes("termCounts") && terms.length > 0;
-  const wantsSummaries = facts.includes("documentSummaries");
   const wantsStructure = facts.includes("documentStructure");
 
-  const [corpusStats, documents, termMatches, summaries, structure] = await Promise.all([
+  const [corpusStats, documents, termMatches, structure] = await Promise.all([
     wantsCorpus || wantsDocuments ? (corpus ?? getCorpusStats(projectId)) : undefined,
     wantsDocuments ? listDocumentSummaries(projectId) : undefined,
     wantsTerms ? Promise.all(terms.map((term) => countTermMatches(projectId, term))) : undefined,
-    wantsSummaries ? getDocumentSummaries(projectId) : undefined,
     wantsStructure ? getDocumentStructure(projectId, sectionRefs) : undefined,
   ]);
 
@@ -300,7 +265,6 @@ export async function collectKnowledgeBaseFacts(args: {
       : {}),
     ...(structure ? { structure } : {}),
     ...(termMatches ? { terms: termMatches } : {}),
-    ...(summaries ? { summaries } : {}),
   };
 }
 
@@ -450,41 +414,6 @@ function renderStructure(structure: DocumentStructure[]): string[] {
   return lines;
 }
 
-/** Explains a document whose summary is not available, instead of omitting it. */
-function summaryPlaceholder(status: SummaryStatus): string {
-  if (status === "pending" || status === "running") {
-    return "_Summary is still being generated. Its contents are unknown right now — do not assume this document is empty or irrelevant._";
-  }
-  return "_Summary generation failed for this document. Its contents are unknown right now — do not assume this document is empty or irrelevant._";
-}
-
-/**
- * Renders whole-document summaries.
- *
- * These are the one part of the facts block that is *not* a database aggregate —
- * a model wrote them from the full document text. They are therefore authoritative
- * about coverage ("is topic X in here?") and unreliable for exact wording, which
- * the caveat states so the model quotes excerpts rather than paraphrases.
- */
-function renderSummaries(summaries: DocumentSummaryText[]): string[] {
-  const lines = [
-    "## Document summaries",
-    "",
-    "Each summary below was generated from the *entire* text of its document, not from a",
-    "sample. Use them to judge what a document covers, what it is about, and whether a",
-    "topic appears in the knowledge base at all. They are paraphrases: never quote them",
-    "as the document's own words — quote a retrieved excerpt instead.",
-    "",
-  ];
-
-  for (const document of summaries) {
-    lines.push(`### ${document.title}`, "");
-    lines.push(document.summary ?? summaryPlaceholder(document.status), "");
-  }
-
-  return lines;
-}
-
 /**
  * Renders {@link KnowledgeBaseFacts} as a markdown block for the system prompt.
  *
@@ -509,7 +438,6 @@ export function buildFactsContext(facts: KnowledgeBaseFacts): string {
   if (facts.documents) sections.push(...(sections.length ? [""] : []), ...renderDocuments(facts.documents));
   if (facts.structure) sections.push(...(sections.length ? [""] : []), ...renderStructure(facts.structure));
   if (facts.terms) sections.push(...(sections.length ? [""] : []), ...renderTerms(facts.terms));
-  if (facts.summaries) sections.push(...(sections.length ? [""] : []), ...renderSummaries(facts.summaries));
 
   if (sections.length === 0) return "";
 
@@ -517,11 +445,10 @@ export function buildFactsContext(facts: KnowledgeBaseFacts): string {
     "# Knowledge base facts (authoritative)",
     "",
     "Everything below describes this project's knowledge base **in full**. The counts were",
-    "computed with SQL aggregates over every row and are exact; the summaries were written",
-    "from every document's complete text. Any excerpt shown elsewhere in this prompt is a",
-    "small sample of that same knowledge base — never derive a count, a total, a complete",
-    "list, or a judgement about what the corpus contains by reading excerpts alone. When",
-    "the two appear to disagree, this section is correct.",
+    "computed with SQL aggregates over every row and are exact. Any excerpt shown elsewhere",
+    "in this prompt is a small sample of that same knowledge base — never derive a count, a",
+    "total, a complete list, or a judgement about what the corpus contains by reading",
+    "excerpts alone. When the two appear to disagree, this section is correct.",
     "",
     ...sections,
   ].join("\n");

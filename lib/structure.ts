@@ -180,8 +180,25 @@ export function extractSections(text: string): DocumentSection[] {
 /** Lines from the top of a document searched for a contents page. */
 const CONTENTS_SCAN_LINES = 4000;
 
+/**
+ * A line that is the contents page's own heading. When present, the scan starts
+ * there: the front matter above it — copyright pages, ISBNs, print-run lines —
+ * is full of small numbers, and any of them can be mistaken for entry 1 and
+ * silently burn the real first entries' ordinals before the list even begins.
+ */
+const CONTENTS_ANCHOR = /^\s*(?:table\s+of\s+)?contents\s*$/i;
+
 /** A contents entry may sit mid-line, so this matches anywhere a number opens a title. */
 const CONTENTS_ENTRY = /(?:^|\s)(?:[-*•]\s+)?(\d{1,3})\s+(?=\S)/g;
+
+/**
+ * How far past `maxOrdinal` the scan keeps accepting entries. The heading scan's
+ * max is a floor, not a total — a division whose body heading the conversion
+ * mangled is invisible to it, so the contents page routinely continues past that
+ * max. The ascent rule still decides what is *accepted*; this only stops the
+ * accepted run from being cut off at a number we already know is too low.
+ */
+const CONTENTS_MAX_EXTENSION = 100;
 
 /**
  * How far an entry's ordinal may jump ahead of the expected one. A contents page
@@ -227,7 +244,9 @@ function cleanTitle(text: string): string {
  *  - Ordinals must ascend, which keeps the scan inside the contents page. Exercise
  *    text later in the book is full of lines like `1 Julia doesn't drink tea`.
  *
- * @param maxOrdinal Highest ordinal worth looking for, from the heading scan.
+ * @param maxOrdinal Highest ordinal the heading scan saw. The scan may accept up
+ *   to {@link CONTENTS_MAX_EXTENSION} beyond it (see above), but the coverage
+ *   test is still taken against this figure.
  * @returns Ordinal → title. Empty when too few entries were recovered to trust.
  */
 export function extractContents(text: string, maxOrdinal: number): Map<number, string> {
@@ -235,10 +254,11 @@ export function extractContents(text: string, maxOrdinal: number): Map<number, s
   if (maxOrdinal < 1) return titles;
 
   const lines = text.split("\n", CONTENTS_SCAN_LINES);
+  const anchor = lines.findIndex((line) => CONTENTS_ANCHOR.test(line));
   let expected = 1;
 
-  for (const line of lines) {
-    if (expected > maxOrdinal) break;
+  for (const line of anchor > 0 ? lines.slice(anchor) : lines) {
+    if (expected > maxOrdinal + CONTENTS_MAX_EXTENSION) break;
 
     const accepted: { ordinal: number; at: number; from: number }[] = [];
     for (const match of line.matchAll(CONTENTS_ENTRY)) {
@@ -276,8 +296,17 @@ function dominantNumberedKind(sections: readonly DocumentSection[]): SectionKind
 }
 
 /**
- * Parses a document's headings and, where a heading is only a bare label, borrows
- * its title from the contents page.
+ * Parses a document's headings and reconciles them with the contents page:
+ * a heading that is only a bare label borrows its title from the contents entry,
+ * and a contents entry with no matching heading becomes a section of its own.
+ *
+ * The second half is what makes the *count* survive a bad PDF conversion. In a
+ * converted book most body headings arrive mangled — split mid-word, fused onto
+ * a neighbouring line — and the heading scan finds a scattered fraction of the
+ * divisions that exist. The contents page lists every one of them, so a
+ * division it names is real whether or not its body heading was readable.
+ * Without the merge, the outline reports the scan's survivors as the document's
+ * structure, and "how many units?" gets a floor dressed up as a total.
  *
  * This is what callers want. {@link extractSections} and {@link extractContents}
  * are exported for testing and for reuse on documents that have one but not the
@@ -291,13 +320,23 @@ export function extractDocumentOutline(text: string): DocumentSection[] {
   const contents = extractContents(text, dominant.max);
   if (contents.size === 0) return sections;
 
-  return sections.map((section) => {
+  const retitled = sections.map((section) => {
     if (section.kind !== dominant.kind || section.ordinal === null) return section;
     if (!isBareLabel(section)) return section;
 
     const title = contents.get(section.ordinal);
     return title ? { ...section, title } : section;
   });
+
+  const scanned = new Set(
+    sections.filter((section) => section.kind === dominant.kind).map((section) => section.ordinal)
+  );
+  const unscanned = [...contents.entries()]
+    .filter(([ordinal]) => !scanned.has(ordinal))
+    .sort(([a], [b]) => a - b)
+    .map(([ordinal, title]) => ({ kind: dominant.kind, ordinal, title }));
+
+  return [...retitled, ...unscanned].slice(0, MAX_SECTIONS);
 }
 
 /**

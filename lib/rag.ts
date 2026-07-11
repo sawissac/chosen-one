@@ -8,7 +8,8 @@
  *
  * Two entry points:
  *  - {@link ingestDocument}  chunk → embed → store
- *  - {@link retrieveChunks}  embed query → cosine nearest-neighbour search
+ *  - {@link retrieveChunks}  hybrid retrieval — cosine nearest-neighbour search
+ *    fused with Postgres full-text search via Reciprocal Rank Fusion
  *
  * The embedding provider is pinned per project (`Project.embedProvider`) so all
  * of a project's chunks share one embedding space.
@@ -32,7 +33,6 @@ import {
 } from "@/lib/embeddings";
 import { RagError } from "@/lib/errors";
 import { Prisma } from "@/lib/generated/prisma/client";
-import type { SummaryStatus } from "@/lib/generated/prisma/enums";
 import { prisma } from "@/lib/prisma";
 import { classifyRagIntent, type RagIntent } from "@/lib/rag-intent";
 import {
@@ -149,8 +149,6 @@ export interface IngestedDocument {
   createdAt: Date;
   updatedAt: Date;
   chunkCount: number;
-  /** Always `pending` here: summarization is scheduled after the response is sent. */
-  summaryStatus: SummaryStatus;
 }
 
 /**
@@ -241,22 +239,54 @@ export async function ingestDocument(args: {
 }
 
 /**
- * Finds the chunks most semantically similar to `query` within one project.
+ * Which search arms {@link retrieveChunks} runs.
  *
- * Ordering uses pgvector's cosine-distance operator `<=>`, which is backed by the
- * `document_chunks_embedding_idx` HNSW index. Similarity is reported as
- * `1 - distance`. Cosine distance is scale-invariant, so vectors need no
- * normalization beforehand.
+ * - `hybrid` (default): vector similarity + Postgres full-text, fused with RRF.
+ * - `vector`: cosine nearest-neighbour only. Kept so the eval harness can
+ *   measure what the full-text arm actually buys (`npm run rag:eval`).
+ */
+export type RetrievalMode = "hybrid" | "vector";
+
+/**
+ * RRF's rank-smoothing constant, from the original paper (Cormack et al. 2009).
+ * A document's fused score is Σ 1/(k + rank) over the lists that contain it.
+ * 60 keeps a #1 rank from dominating: 1/61 vs 1/62 is a gentle slope, so a chunk
+ * ranked well by *both* arms beats a chunk ranked #1 by only one.
+ */
+const RRF_K = 60;
+
+/**
+ * Candidates each arm contributes before fusion. Wider than any final `topK`
+ * so a chunk that is mediocre in one list can still be rescued by the other.
+ */
+const HYBRID_POOL_SIZE = 30;
+
+/**
+ * Finds the chunks most relevant to `query` within one project.
+ *
+ * Two search arms, fused with Reciprocal Rank Fusion (`1/(RRF_K + rank)` summed
+ * across arms):
+ *
+ * - **Vector**: pgvector cosine distance `<=>`, backed by the
+ *   `document_chunks_embedding_idx` HNSW index. Catches paraphrases — queries
+ *   that share no words with the answer.
+ * - **Full-text**: `tsv @@ websearch_to_tsquery`, backed by the
+ *   `document_chunks_tsv_idx` GIN index. Catches exact tokens — names, codes,
+ *   rare terms — that embeddings blur away.
+ *
+ * `similarity` is still reported as `1 - cosine distance` regardless of which
+ * arm surfaced the chunk, so the UI's source display keeps its meaning.
  *
  * @param topK Clamped to [1, {@link MAX_TOP_K}].
- * @returns Chunks ordered most-similar first. Empty when `query` is blank.
+ * @returns Chunks ordered most-relevant first. Empty when `query` is blank.
  */
 export async function retrieveChunks(args: {
   projectId: string;
   query: string;
   topK?: number;
+  mode?: RetrievalMode;
 }): Promise<RetrievedChunk[]> {
-  const { projectId, query } = args;
+  const { projectId, query, mode = "hybrid" } = args;
 
   const trimmedQuery = query.trim();
   if (trimmedQuery.length === 0) return [];
@@ -266,7 +296,53 @@ export async function retrieveChunks(args: {
   const config = await resolveProjectEmbeddingConfig(projectId);
   const queryVector = toPgVector(await embedQuery({ ...config, value: trimmedQuery }));
 
+  if (mode === "vector") {
+    return prisma.$queryRaw<RetrievedChunk[]>`
+      SELECT
+        c."id",
+        c."content",
+        c."chunkIndex",
+        c."documentId",
+        d."title" AS "documentTitle",
+        1 - (c."embedding" <=> ${queryVector}::vector) AS "similarity"
+      FROM "document_chunks" AS c
+      JOIN "documents" AS d ON d."id" = c."documentId"
+      WHERE c."projectId" = ${projectId}
+        AND c."embedding" IS NOT NULL
+      ORDER BY c."embedding" <=> ${queryVector}::vector
+      LIMIT ${topK}
+    `;
+  }
+
+  // Each arm is an ordered LIMIT subquery so its index (HNSW / GIN) drives the
+  // scan; ROW_NUMBER then assigns ranks in the outer layer. FULL OUTER JOIN
+  // keeps chunks found by only one arm — COALESCE treats "absent from a list"
+  // as contributing zero, per RRF.
   return prisma.$queryRaw<RetrievedChunk[]>`
+    WITH "vec" AS (
+      SELECT "id", ROW_NUMBER() OVER (ORDER BY "distance") AS "rank"
+      FROM (
+        SELECT c."id", c."embedding" <=> ${queryVector}::vector AS "distance"
+        FROM "document_chunks" AS c
+        WHERE c."projectId" = ${projectId}
+          AND c."embedding" IS NOT NULL
+        ORDER BY c."embedding" <=> ${queryVector}::vector
+        LIMIT ${HYBRID_POOL_SIZE}
+      ) AS "v"
+    ),
+    "fts" AS (
+      SELECT "id", ROW_NUMBER() OVER (ORDER BY "textRank" DESC) AS "rank"
+      FROM (
+        SELECT
+          c."id",
+          ts_rank_cd(c."tsv", websearch_to_tsquery('english', ${trimmedQuery})) AS "textRank"
+        FROM "document_chunks" AS c
+        WHERE c."projectId" = ${projectId}
+          AND c."tsv" @@ websearch_to_tsquery('english', ${trimmedQuery})
+        ORDER BY "textRank" DESC
+        LIMIT ${HYBRID_POOL_SIZE}
+      ) AS "f"
+    )
     SELECT
       c."id",
       c."content",
@@ -274,11 +350,13 @@ export async function retrieveChunks(args: {
       c."documentId",
       d."title" AS "documentTitle",
       1 - (c."embedding" <=> ${queryVector}::vector) AS "similarity"
-    FROM "document_chunks" AS c
+    FROM "vec"
+    FULL OUTER JOIN "fts" ON "fts"."id" = "vec"."id"
+    JOIN "document_chunks" AS c ON c."id" = COALESCE("vec"."id", "fts"."id")
     JOIN "documents" AS d ON d."id" = c."documentId"
-    WHERE c."projectId" = ${projectId}
-      AND c."embedding" IS NOT NULL
-    ORDER BY c."embedding" <=> ${queryVector}::vector
+    ORDER BY
+      COALESCE(1.0 / (${RRF_K} + "vec"."rank"), 0)
+        + COALESCE(1.0 / (${RRF_K} + "fts"."rank"), 0) DESC
     LIMIT ${topK}
   `;
 }

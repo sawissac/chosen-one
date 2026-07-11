@@ -23,10 +23,9 @@ export const makeStore = () => {
     middleware: (getDefault) => getDefault().concat(promptApi.middleware),
   });
 
-  // Feeds RTK Query the browser's focus/online state. No endpoint sets
-  // `refetchOnFocus`, so this changes nothing on its own — it is what makes
-  // `skipPollingIfUnfocused` real (see `hooks/useDocuments.ts`, which polls a
-  // background summary job). A no-op on the server, where there is no window.
+  // Feeds RTK Query the browser's focus/online state, which polling or
+  // `refetchOnFocus` endpoints would rely on. A no-op on the server, where
+  // there is no window.
   setupListeners(store.dispatch);
 
   return store;

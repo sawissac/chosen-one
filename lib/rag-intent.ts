@@ -11,12 +11,7 @@
  *  2. Embeddings encode meaning, not cardinality. "3 users" and "300 users"
  *     land in nearly the same place in vector space.
  *
- * A third class fails for a related reason: "what is this document about" is a
- * property of all of its chunks, and the `topK` nearest ones describe only the
- * corner that best matched the query. Those are answered from the precomputed
- * summaries in `lib/rag-summary.ts`.
- *
- * A fourth class — "how many chapters are there?" — is not answerable by SQL over
+ * A third class — "how many chapters are there?" — is not answerable by SQL over
  * our tables *either*. A chunk is an artefact of the splitter and a document row
  * is an artefact of upload; neither is a chapter. Those come from the headings
  * parsed out of the document's own text in `lib/structure.ts`.
@@ -53,12 +48,6 @@ export type AggregateFact =
   | "documentList"
   /** Literal, case-insensitive occurrence counts for {@link RagIntentResult.terms}. */
   | "termCounts"
-  /**
-   * Each document's precomputed whole-document summary (see `lib/rag-summary.ts`).
-   * Unlike a retrieved chunk, a summary covers every chunk, which is what makes
-   * "what is this about?" answerable at all.
-   */
-  | "documentSummaries"
   /**
    * Headings parsed from each document's own text (see `lib/structure.ts`).
    * The only fact that can answer "how many chapters?", and the only one that can
@@ -178,9 +167,9 @@ function parseOrdinalSpec(spec: string): number[] {
 /**
  * Finds the divisions a query names by number.
  *
- * "What is the unit 1 topic?" counts nothing, lists nothing, and summarizes
- * nothing, so no other signal fires — yet the answer lives in the parsed
- * headings, not in five chunks that happen to mention units.
+ * "What is the unit 1 topic?" counts nothing and lists nothing, so no other
+ * signal fires — yet the answer lives in the parsed headings, not in five
+ * chunks that happen to mention units.
  */
 export function extractSectionRefs(query: string): SectionRef[] {
   const refs: SectionRef[] = [];
@@ -229,21 +218,6 @@ const EXTREMA =
  */
 const NEGATION =
   /\b(?:not mention|does ?n[o']t mention|do ?n[o']t mention|without mentioning|without any mention|no mention of|never mentions?|excluding|other than)\b/i;
-
-/**
- * Whole-document questions. `topK` chunks out of a thousand describe the corner
- * of the document that best matched the query, which is precisely the wrong
- * basis for characterising the document as a whole. Answered from the
- * precomputed summaries instead.
- *
- * The final alternative anchors `about` / `cover` / `contain` to the end of the
- * question. Those words are ordinary prepositions in the middle of a sentence —
- * "what should I do **about** the gummy crumb?" is a plain semantic lookup, and
- * routing it to the summaries would skip retrieval and lose the answer. As the
- * final predicate of a wh-question they instead ask what the corpus is *made of*.
- */
-const OVERVIEW =
-  /\b(?:summar(?:y|ies|ise|ize|ising|izing)|overview|tl;?dr|gist|abstract|high[- ]level)\b|\b(?:main|key|major|overall|broad)\s+(?:points?|topics?|subjects?|themes?|ideas?|takeaways?)\b|\b(?:what|which)\s+(?:topics?|subjects?|themes?)\b|\b(?:what|which)\b[^?.!]{0,60}\b(?:about|covers?|contains?)\b\s*[?.!]*\s*$/i;
 
 /**
  * An explicit statement of what the aggregate is *about*. Only the tail of this
@@ -313,8 +287,7 @@ export function extractTerms(query: string): string[] {
  * Decides how `query` should be answered.
  *
  * A query leaves the `semantic` path when it counts, demands the complete set,
- * asks for a superlative, asserts an absence, or asks about a document as a
- * whole.
+ * asks for a superlative, or asserts an absence.
  *
  * It becomes `aggregate` — skipping retrieval entirely — *only* when the facts it
  * collects can fully answer it. That test is what separates "how many documents"
@@ -328,7 +301,7 @@ export function extractTerms(query: string): string[] {
  * @example classifyRagIntent("how many documents do I have?")
  * // { intent: "aggregate", facts: ["corpusSize"], terms: [] }
  * @example classifyRagIntent("how many chapters are there?")
- * // { intent: "hybrid", facts: ["documentStructure", "termCounts", "documentSummaries"], terms: ["chapter"] }
+ * // { intent: "hybrid", facts: ["documentStructure", "termCounts"], terms: ["chapter"] }
  * @example classifyRagIntent("which documents mention pgvector?")
  * // { intent: "hybrid", facts: ["corpusSize", "documentList", "termCounts"], terms: ["pgvector"] }
  * @example classifyRagIntent("what is retrieval-augmented generation?")
@@ -342,7 +315,6 @@ export function classifyRagIntent(query: string): RagIntentResult {
   const exhaustive = EXHAUSTIVE.test(text);
   const extrema = EXTREMA.test(text);
   const negation = NEGATION.test(text);
-  const overview = OVERVIEW.test(text);
 
   // "how many chapters" counts a division of the document; "how many chunks"
   // counts our own rows. Only the latter is answerable from corpus statistics.
@@ -358,7 +330,7 @@ export function classifyRagIntent(query: string): RagIntentResult {
 
   const wantsStructure = countsContent || listsStructure || sectionRefs.length > 0;
 
-  if (!counting && !exhaustive && !extrema && !negation && !overview && !wantsStructure) {
+  if (!counting && !exhaustive && !extrema && !negation && !wantsStructure) {
     return { intent: "semantic", facts: [], terms: [], sectionRefs: [] };
   }
 
@@ -379,7 +351,6 @@ export function classifyRagIntent(query: string): RagIntentResult {
   if (exhaustive || extrema || negation) facts.push("documentList");
   if (wantsStructure) facts.push("documentStructure");
   if (terms.length > 0) facts.push("termCounts");
-  if (overview || countsContent) facts.push("documentSummaries");
 
   // A content question needs excerpts as well as facts; a pure corpus question
   // gains nothing from them.

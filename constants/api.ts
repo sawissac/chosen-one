@@ -26,7 +26,6 @@ export const API = {
   documentsByProject: (projectId: string) =>
     `/api/rag/documents?projectId=${encodeURIComponent(projectId)}`,
   document: (id: string) => `/api/rag/documents/${id}`,
-  documentSummarize: (id: string) => `/api/rag/documents/${id}/summarize`,
   ragRetrieve: "/api/rag/retrieve",
 } as const;
 

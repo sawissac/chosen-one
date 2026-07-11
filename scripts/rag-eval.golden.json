@@ -1,0 +1,87 @@
+{
+  "$comment": "Golden retrieval set for `npm run rag:eval`. Each question lists `expect`: phrases (verbatim from the corpus, apostrophes straightened) that mark a chunk as relevant. A retrieved chunk counts as a hit when, after normalization (lowercase, curly quotes straightened, whitespace collapsed), it contains any one phrase. Verify phrases still exist in the corpus with `npm run rag:eval -- --verify`.",
+  "projectName": "English",
+  "questions": [
+    {
+      "id": "if-vs-when",
+      "question": "What is the difference between 'if I go out' and 'when I go out'?",
+      "expect": ["if i go out, i'll get some bread", "when i go out, i'll get some bread"]
+    },
+    {
+      "id": "suggest-should",
+      "question": "How do I use 'should' after the verb suggest?",
+      "expect": ["what do you suggest we should do"]
+    },
+    {
+      "id": "provided-providing",
+      "question": "How do I use 'provided that' or 'providing that' in a sentence?",
+      "expect": ["provided (that)", "providing (that)"]
+    },
+    {
+      "id": "unless-no-will",
+      "question": "Do I use 'will' after 'unless' or 'as long as' when talking about the future?",
+      "expect": [
+        "we do not use will after unless",
+        "i'm not going out unless it stops raining"
+      ]
+    },
+    {
+      "id": "oldest-eldest",
+      "question": "What is the difference between oldest and eldest?",
+      "expect": ["the superlative of old is oldest"]
+    },
+    {
+      "id": "compliment-on",
+      "question": "Which preposition follows 'compliment' — do you compliment someone on something?",
+      "expect": ["complimented mark on his cooking skills"]
+    },
+    {
+      "id": "go-to-place",
+      "question": "Do I say 'go to hospital' or 'go in hospital'? Which preposition goes with go and come?",
+      "expect": ["be taken to hospital", "go back to italy"]
+    },
+    {
+      "id": "few-left",
+      "question": "What does 'left' mean in a sentence like 'there are only a few left'?",
+      "expect": ["there are only a few left"]
+    },
+    {
+      "id": "there-was-ing",
+      "question": "How do I describe something with 'there was' plus a participle, like a car parked outside?",
+      "expect": ["there was a big red car parked outside the house"]
+    },
+    {
+      "id": "verbs-ing",
+      "question": "Which verbs are followed by -ing, like enjoy, deny, or consider?",
+      "expect": [
+        "they denied doing anything wrong",
+        "considered going to live in another country"
+      ]
+    },
+    {
+      "id": "no-point",
+      "question": "How do I say an activity is useless, like 'there's no point in getting angry'?",
+      "expect": ["there's no point in"]
+    },
+    {
+      "id": "superlative-ever",
+      "question": "How do I combine a superlative with the present perfect, like the most patient person I have ever met?",
+      "expect": ["the most patient person i've ever met"]
+    },
+    {
+      "id": "passive-being",
+      "question": "How does the continuous passive work, like 'we are being followed'?",
+      "expect": ["we're being followed"]
+    },
+    {
+      "id": "have-got",
+      "question": "How do I use 'have got' to talk about possession?",
+      "expect": ["james has got a lot of experience", "she's got no brothers or sisters"]
+    },
+    {
+      "id": "give-back",
+      "question": "How do phrasal verbs with 'back' work, like give something back?",
+      "expect": ["gave them back"]
+    }
+  ]
+}

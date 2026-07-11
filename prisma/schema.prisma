@@ -23,11 +23,6 @@ model Project {
   description      String?
   selectedProvider String?
   selectedModel    String?
-  /// Chat provider/model used to summarize this project's documents, chosen
-  /// separately from the chat model so a large-context model can be pinned for
-  /// summaries. Null until the user selects one in the knowledge settings.
-  summaryProvider  String?
-  summaryModel     String?
   /// Embedding provider used for this project's knowledge base ("ollama" | "google").
   /// Pinned per project so every chunk lives in the same embedding space — cosine
   /// similarity across different embedding spaces is meaningless.
@@ -91,15 +86,6 @@ enum PromptRole {
   user
 }
 
-/// Lifecycle of a Document's generated summary. Summarization runs in the
-/// background after ingestion, so a document is readable before it is summarized.
-enum SummaryStatus {
-  pending
-  running
-  ready
-  failed
-}
-
 /// A knowledge-base source document belonging to a project.
 /// Its text is split into DocumentChunk rows, each embedded into pgvector.
 model Document {
@@ -109,16 +95,6 @@ model Document {
   sourceType String   @default("paste")
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
-
-  /// Structured markdown outline of the whole document (abstract + topics +
-  /// entities). Unlike a retrieved chunk this covers every chunk, so it answers
-  /// "what is this about?" — a question top-k similarity search cannot.
-  summary       String?
-  summaryStatus SummaryStatus @default(pending)
-  /// Provider/model message from the last failed attempt. Cleared on success.
-  summaryError  String?
-  /// When `summary` was last written. Null until the first success.
-  summarizedAt  DateTime?
 
   /// Headings parsed from the source text: `DocumentSection[]` (see lib/structure.ts).
   /// Deterministic, not model-generated. Lets "how many chapters?" be answered from
@@ -144,6 +120,10 @@ model DocumentChunk {
   chunkIndex Int
   /// 768-dim vector. Prisma cannot type pgvector columns, hence Unsupported.
   embedding  Unsupported("vector(768)")?
+  /// Full-text search vector, GENERATED ALWAYS from `content` by Postgres
+  /// (english config) and GIN-indexed. Feeds the BM25-style arm of hybrid
+  /// retrieval (see lib/rag.ts). Like `embedding`, invisible to the typed client.
+  tsv        Unsupported("tsvector")?
   createdAt  DateTime                    @default(now())
 
   documentId String

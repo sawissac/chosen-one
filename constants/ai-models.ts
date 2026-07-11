@@ -28,8 +28,7 @@ export const AI_MODELS: Record<
   // No static entries: `/api/models` replaces this with whatever `ollama list`
   // actually serves, so the real choice always comes from the running daemon.
   // Note that stock Ollama pins `num_ctx` to 4096 regardless of the model, which
-  // silently truncates long summary prompts — see the context budget in
-  // lib/rag-summary.ts before pointing summarization at a local model.
+  // silently truncates long prompts.
   ollama: [],
 } as const;
 

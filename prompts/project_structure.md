@@ -68,9 +68,8 @@ Rule: `page.tsx` is a thin shell that mounts one feature. No markup, no fetching
 - `app/api/keys/global/[id]/route.ts` — global key-set PATCH/DELETE
 - `app/api/chat/route.ts` — AI chat (resolves keys via ProjectApiKeys→GlobalApiKeys FK, non-streaming with thinking animation; when `useRag`, classifies the query and injects retrieved chunks, exact SQL corpus facts, or both)
 - `app/api/profile/route.ts` — profile GET/PATCH (upserts and updates global profile config like avatar seeds)
-- `app/api/rag/documents/route.ts` — knowledge-base document list + ingest (chunk → embed → pgvector, then schedules summarization with `after()`)
+- `app/api/rag/documents/route.ts` — knowledge-base document list + ingest (chunk → embed → pgvector)
 - `app/api/rag/documents/[id]/route.ts` — document GET (with chunks) / DELETE (cascades to chunks)
-- `app/api/rag/documents/[id]/summarize/route.ts` — (re)generate a document summary; `force` retries a `failed` or stranded `running` job
 - `app/api/rag/documents/[id]/sections/route.ts` — (re)parse a document's heading outline; backfills documents ingested before `Document.sections` existed
 - `app/api/rag/retrieve/route.ts` — semantic search over a project's knowledge base
 
@@ -110,8 +109,6 @@ See **@features.md** for the full feature-building rules.
   `EmbeddingSettingsDialog`, `SavePromptDialog`).
   `SavePromptDialog` turns an assistant chat reply into a prompt node
   (title auto-derived, role + content editable) and opens it in the center tab.
-  `KnowledgePanel` also owns the summary lifecycle UI: a per-document status
-  badge, the failure reason, and a Retry / Regenerate button.
 
 > **Example usage** (target convention):
 >
@@ -208,9 +205,7 @@ Rule: feature-only hooks stay inside feature folder, not here. Query/mutation ho
 - `hooks/useProjects.ts` — project list + selection + CRUD
 - `hooks/usePrompts.ts` — prompts of a project (+ canvas sync)
 - `hooks/useConnections.ts` — prompt-graph edges
-- `hooks/useDocuments.ts` — RAG knowledge base (list / ingest / delete / summarize /
-  retrieve). Polls the list while any summary is `pending`/`running`, since the
-  background summary job has no push channel.
+- `hooks/useDocuments.ts` — RAG knowledge base (list / ingest / delete / retrieve)
 - `hooks/useTheme.ts` — light/dark preference
 
 > **Example usage** (target convention):
@@ -239,14 +234,13 @@ Rule: no React imports unless wrapper hook. No business logic.
 - `lib/prompt-title.ts` — `derivePromptTitle()` markdown → short prompt title (used when saving a chat reply)
 - `lib/promptEditorPersistence.ts` — localStorage panel-layout persistence
 - `lib/errors.ts` — `HttpError` / `RagError` + `getApiErrorMessage()` (no deps; imported by `app/api/api.ts`)
-- `lib/chunking.ts` — `chunkText()` overlapping text splitter for RAG + its inverse `reassembleChunks()` (used by summarization, since `Document` stores no source text)
+- `lib/chunking.ts` — `chunkText()` overlapping text splitter for RAG + its inverse `reassembleChunks()` (used by the sections backfill, since `Document` stores no source text)
 - `lib/embeddings.ts` — embedding provider resolution (Ollama / Google, 768-dim) + batched `embedDocuments` / `embedQuery`
-- `lib/chat-model.ts` — chat provider/model resolution shared by the chat route and background summarization (`resolveChatModel()`, `resolveProjectChatConfig()`)
+- `lib/chat-model.ts` — chat provider/model resolution (`resolveChatModel()`, per-provider client quirks fixed once)
 - `lib/rag.ts` — RAG core: `ingestDocument()`, `retrieveChunks()`, `augmentSystemPrompt()`. Owns all raw SQL touching the pgvector column.
 - `lib/rag-intent.ts` — `classifyRagIntent()` routes a query to `semantic` / `aggregate` / `hybrid`. Pure heuristic, no model call.
-- `lib/rag-stats.ts` — exact corpus-wide SQL aggregates (`getCorpusStats()`, `listDocumentSummaries()`, `countTermMatches()`, `getDocumentSummaries()`) + `buildFactsContext()`. Answers the counting/listing questions vector search cannot.
-- `lib/rag-summary.ts` — `summarizeDocument()` whole-document structured outline (abstract + topics + entities), stuff-or-map-reduce depending on the chat model's context. Owns the `Document.summaryStatus` lifecycle.
-- `lib/structure.ts` — `extractDocumentOutline()` parses a document's divisions from its own text: `extractSections()` finds headings (`Chapter 3`, `## **UNIT 16**`, `Appendix IV`), `extractContents()` reads the contents page for their titles, `summariseSections()` tallies them per kind. Deterministic, no model call. Answers "how many chapters?" and "what is unit 1 about?" — which no count of chunks or documents ever can.
+- `lib/rag-stats.ts` — exact corpus-wide SQL aggregates (`getCorpusStats()`, `listDocumentSummaries()`, `countTermMatches()`) + `buildFactsContext()`. Answers the counting/listing questions vector search cannot.
+- `lib/structure.ts` — `extractDocumentOutline()` parses a document's divisions from its own text: `extractSections()` finds headings (`Chapter 3`, `## **UNIT 16**`, `Appendix IV`), `extractContents()` reads the contents page (anchored at its `Contents` line so front-matter numbers can't hijack low ordinals) for their titles, `summariseSections()` tallies them per kind. Contents entries whose body heading the PDF conversion mangled are merged into the outline as sections of their own — the heading scan alone finds a scattered fraction of a converted book, so the merge is what makes counts totals rather than floors. Deterministic, no model call. Answers "how many chapters?" and "what is unit 1 about?" — which no count of chunks or documents ever can.
 
 ---
 

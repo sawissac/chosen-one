@@ -15,7 +15,8 @@
     "docker:logs": "docker compose logs -f",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
-    "prisma:studio": "prisma studio"
+    "prisma:studio": "prisma studio",
+    "rag:eval": "tsx scripts/rag-eval.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.10",
@@ -59,6 +60,7 @@
     "eslint-config-next": "16.2.10",
     "prisma": "^7.8.0",
     "tailwindcss": "^4",
+    "tsx": "^4.23.0",
     "typescript": "^5"
   },
   "pnpm": {

@@ -129,8 +129,9 @@ export function stripOverlap(previous: string, next: string, maxOverlap: number)
 /**
  * Rebuilds an approximation of the original document from its ordered chunks.
  *
- * Two ways the result differs from the original, both harmless to a summarizer
- * and both chosen over the alternative of losing text:
+ * Two ways the result differs from the original, both harmless to its consumers
+ * (heading extraction reads lines, not exact offsets) and both chosen over the
+ * alternative of losing text:
  *
  *  - Chunks are re-joined with a single space, because `chunkText` trimmed each
  *    one and did not record which separator it cut on. Word boundaries survive;

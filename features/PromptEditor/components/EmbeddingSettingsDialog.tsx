@@ -2,18 +2,13 @@
 
 /**
  * EmbeddingSettingsDialog — per-project knowledge-base settings: the embedding
- * model, and the chat model used to summarize documents.
+ * model that vectorizes documents.
  *
- * Embeddings: every chunk in a project must live in the same embedding space;
- * cosine similarity between vectors from two different models is meaningless. So
- * once the project has embedded any document, that choice is locked — the server
+ * Every chunk in a project must live in the same embedding space; cosine
+ * similarity between vectors from two different models is meaningless. So once
+ * the project has embedded any document, that choice is locked — the server
  * rejects a change with 409 — and the user must clear the knowledge base first.
  * Only 768-dimension models are offered.
- *
- * Summary model: chosen separately from the chat model so a large-context model
- * can be pinned for summaries (the whole document is fed through in windows). It
- * is never locked — the point of changing it is to re-summarize with a bigger
- * model — and it is what the Knowledge panel's summarize action runs against.
  */
 import { Lock, Sparkles } from "lucide-react";
 import { useState } from "react";
@@ -37,7 +32,6 @@ import {
 } from "@/components/ui/select";
 import {
   DEFAULT_EMBEDDING_MODEL,
-  DEFAULT_MODEL,
   EMBEDDING_MODELS,
   EMBEDDING_PROVIDERS,
   type EmbeddingProvider,
@@ -45,9 +39,6 @@ import {
 import { useDocuments } from "@/hooks/useDocuments";
 import { useProjects } from "@/hooks/useProjects";
 import { getApiErrorMessage } from "@/lib/errors";
-import type { ChatProviderId } from "@/types/rag";
-
-import { ChatModelPicker } from "./ChatModelPicker";
 
 interface EmbeddingSettingsDialogProps {
   open: boolean;
@@ -68,9 +59,6 @@ const PROVIDER_HINTS: Record<EmbeddingProvider, string> = {
 const isEmbeddingProvider = (value: string): value is EmbeddingProvider =>
   (EMBEDDING_PROVIDERS as readonly string[]).includes(value);
 
-const isChatProviderId = (value: string | null | undefined): value is ChatProviderId =>
-  value === "google" || value === "openrouter" || value === "ollama";
-
 export function EmbeddingSettingsDialog({
   open,
   onOpenChange,
@@ -83,17 +71,6 @@ export function EmbeddingSettingsDialog({
     : "ollama";
   const savedModel = selectedProject?.embedModel || DEFAULT_EMBEDDING_MODEL[savedProvider];
 
-  // Summary model defaults to the project's chat model until one is explicitly set.
-  const savedSummaryProvider: ChatProviderId = isChatProviderId(selectedProject?.summaryProvider)
-    ? selectedProject!.summaryProvider
-    : isChatProviderId(selectedProject?.selectedProvider)
-      ? selectedProject!.selectedProvider
-      : "google";
-  const savedSummaryModel =
-    selectedProject?.summaryModel ||
-    selectedProject?.selectedModel ||
-    DEFAULT_MODEL[savedSummaryProvider];
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
@@ -103,8 +80,7 @@ export function EmbeddingSettingsDialog({
             Knowledge settings
           </DialogTitle>
           <DialogDescription>
-            The embedding model that vectorizes this project&apos;s documents, and the chat model
-            used to summarize them.
+            The embedding model that vectorizes this project&apos;s documents.
           </DialogDescription>
         </DialogHeader>
 
@@ -112,12 +88,10 @@ export function EmbeddingSettingsDialog({
             state initializes from the project without a synchronizing effect. */}
         {open ? (
           <EmbeddingSettingsForm
-            key={`${projectId}-${savedProvider}-${savedModel}-${savedSummaryProvider}-${savedSummaryModel}`}
+            key={`${projectId}-${savedProvider}-${savedModel}`}
             projectId={projectId}
             initialProvider={savedProvider}
             initialModel={savedModel}
-            initialSummaryProvider={savedSummaryProvider}
-            initialSummaryModel={savedSummaryModel}
             onClose={() => onOpenChange(false)}
           />
         ) : null}
@@ -131,15 +105,11 @@ function EmbeddingSettingsForm({
   projectId,
   initialProvider,
   initialModel,
-  initialSummaryProvider,
-  initialSummaryModel,
   onClose,
 }: {
   projectId: string | null;
   initialProvider: EmbeddingProvider;
   initialModel: string;
-  initialSummaryProvider: ChatProviderId;
-  initialSummaryModel: string;
   onClose: () => void;
 }) {
   const { updateProject } = useProjects();
@@ -147,10 +117,6 @@ function EmbeddingSettingsForm({
 
   const [provider, setProvider] = useState<EmbeddingProvider>(initialProvider);
   const [model, setModel] = useState<string>(initialModel);
-  const [summary, setSummary] = useState<{ provider: ChatProviderId; model: string }>({
-    provider: initialSummaryProvider,
-    model: initialSummaryModel,
-  });
   const [pending, setPending] = useState(false);
 
   /** Switching provider resets the model — models are provider-specific. */
@@ -161,15 +127,13 @@ function EmbeddingSettingsForm({
   };
 
   const handleSave = async () => {
-    if (!projectId || !summary.model) return;
+    if (!projectId) return;
     setPending(true);
     try {
       await updateProject({
         id: projectId,
-        // Embedding is locked once chunks exist; only send it when still editable.
-        ...(hasKnowledgeBase ? {} : { embedProvider: provider, embedModel: model }),
-        summaryProvider: summary.provider,
-        summaryModel: summary.model,
+        embedProvider: provider,
+        embedModel: model,
       });
       toast.success("Knowledge settings saved");
       onClose();
@@ -183,7 +147,6 @@ function EmbeddingSettingsForm({
 
   return (
     <div className="flex flex-col gap-5 pt-1">
-      {/* Embedding model ----------------------------------------------------- */}
       <section className="flex flex-col gap-3">
         <p className="text-xs font-semibold text-muted-foreground">Embedding model</p>
 
@@ -237,29 +200,11 @@ function EmbeddingSettingsForm({
         </div>
       </section>
 
-      {/* Summary model ------------------------------------------------------- */}
-      <section className="flex flex-col gap-3 border-t pt-4">
-        <div className="flex flex-col gap-0.5">
-          <p className="text-xs font-semibold text-muted-foreground">Summary model</p>
-          <p className="text-[11px] text-muted-foreground">
-            Runs when you (re)generate a document summary. Pick a large-context model for long
-            documents — small ones silently truncate.
-          </p>
-        </div>
-        <ChatModelPicker
-          projectId={projectId}
-          provider={summary.provider}
-          model={summary.model}
-          onChange={setSummary}
-          idPrefix="summary-model"
-        />
-      </section>
-
       <div className="flex justify-end gap-2">
         <Button variant="ghost" size="sm" onClick={onClose}>
           Cancel
         </Button>
-        <Button size="sm" onClick={handleSave} disabled={pending || !projectId || !summary.model}>
+        <Button size="sm" onClick={handleSave} disabled={pending || !projectId}>
           Save
         </Button>
       </div>

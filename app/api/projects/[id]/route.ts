@@ -1,5 +1,4 @@
 import { apiError, apiErrorFromException, apiSuccess } from "@/app/api/api";
-import { CHAT_PROVIDERS, isChatProvider } from "@/lib/chat-model";
 import {
   EMBEDDING_MODELS,
   EMBEDDING_PROVIDERS,
@@ -31,8 +30,8 @@ export async function GET(_request: Request, { params }: { params: Params }) {
 
 /**
  * PATCH /api/projects/[id] — update a project.
- * Body: { name?, description?, selectedProvider?, selectedModel?, summaryProvider?,
- *   summaryModel?, embedProvider?, embedModel? }.
+ * Body: { name?, description?, selectedProvider?, selectedModel?, embedProvider?,
+ *   embedModel? }.
  *
  * Changing `embedProvider` or `embedModel` is refused (409) while the project
  * still has embedded chunks: vectors from two different embedding spaces are not
@@ -48,25 +47,12 @@ export async function PATCH(request: Request, { params }: { params: Params }) {
       description,
       selectedProvider,
       selectedModel,
-      summaryProvider,
-      summaryModel,
       embedProvider,
       embedModel,
     } = body ?? {};
 
     if (name !== undefined && (typeof name !== "string" || name.trim().length === 0)) {
       return apiError("`name` must be a non-empty string");
-    }
-    // Summary model may be cleared (null); when set it must be a chat provider + model.
-    if (summaryProvider !== undefined && summaryProvider !== null && !isChatProvider(summaryProvider)) {
-      return apiError(`\`summaryProvider\` must be one of: ${CHAT_PROVIDERS.join(", ")}`);
-    }
-    if (
-      summaryModel !== undefined &&
-      summaryModel !== null &&
-      (typeof summaryModel !== "string" || summaryModel.trim().length === 0)
-    ) {
-      return apiError("`summaryModel` must be a non-empty string");
     }
     if (embedProvider !== undefined && !isEmbeddingProvider(embedProvider)) {
       return apiError(`\`embedProvider\` must be one of: ${EMBEDDING_PROVIDERS.join(", ")}`);
@@ -116,8 +102,6 @@ export async function PATCH(request: Request, { params }: { params: Params }) {
         ...(description !== undefined ? { description } : {}),
         ...(selectedProvider !== undefined ? { selectedProvider: selectedProvider ?? null } : {}),
         ...(selectedModel !== undefined ? { selectedModel: selectedModel ?? null } : {}),
-        ...(summaryProvider !== undefined ? { summaryProvider: summaryProvider ?? null } : {}),
-        ...(summaryModel !== undefined ? { summaryModel: summaryModel ?? null } : {}),
         ...(embedProvider !== undefined ? { embedProvider } : {}),
         ...(embedModel !== undefined ? { embedModel } : {}),
       },
