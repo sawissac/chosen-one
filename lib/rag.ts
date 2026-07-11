@@ -34,6 +34,7 @@ import {
 import { RagError } from "@/lib/errors";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { condenseQuery, rerankChunks, type ChatTurn } from "@/lib/rag-llm";
 import { classifyRagIntent, type RagIntent } from "@/lib/rag-intent";
 import {
   buildFactsContext,
@@ -563,6 +564,34 @@ export function buildRagContext(chunks: RetrievedChunk[], corpus?: CorpusStats):
   ].join("\n");
 }
 
+/**
+ * Chunks below this cosine similarity are never injected. Deliberately low: on
+ * this embedding model the relevant/irrelevant bands overlap (relevant answers
+ * score ~0.55–0.75, plausible-sounding noise ~0.43–0.55, measured on the golden
+ * set), so this floor only catches outright junk — "how do I bake bread?"
+ * against a grammar corpus — and leaves fine discrimination to the reranker.
+ */
+export const MIN_SIMILARITY = 0.45;
+
+/** Candidate pool handed to the reranker. Bounded by {@link MAX_TOP_K}. */
+const RERANK_POOL_SIZE = MAX_TOP_K;
+
+/**
+ * Reranks retrieved chunks with the local model, resolving the project's
+ * Ollama URL first. Exported for the eval harness; `augmentSystemPrompt` uses
+ * it internally. Degrades to the input order on any failure.
+ */
+export async function rerankProjectChunks(args: {
+  projectId: string;
+  query: string;
+  chunks: RetrievedChunk[];
+  topK: number;
+}): Promise<RetrievedChunk[]> {
+  const { projectId, query, chunks, topK } = args;
+  const { keys } = await resolveProjectEmbeddingConfig(projectId);
+  return rerankChunks({ query, chunks, topK, keys });
+}
+
 /** Everything the caller needs to know about a retrieval performed during chat. */
 export interface RagAugmentation {
   /** The system prompt with retrieved context prepended, or the original when nothing matched. */
@@ -571,6 +600,8 @@ export interface RagAugmentation {
   sources: RetrievedChunk[];
   /** Which path the query took. Exposed for debugging retrieval quality. */
   intent: RagIntent;
+  /** The query retrieval actually ran — differs from the raw one after condensation. */
+  retrievalQuery: string;
 }
 
 /**
@@ -589,6 +620,18 @@ export interface RagAugmentation {
  * documents do I have?" is answerable from a nearest-neighbour search, so paying a
  * provider to embed it would buy only latency and noise.
  *
+ * Two optional LLM passes wrap the search (both local, both fail-open — see
+ * `lib/rag-llm.ts`):
+ *
+ * 1. **Condensation** (needs `history`): an anaphoric follow-up is rewritten
+ *    into a self-contained query *before* classification and embedding.
+ * 2. **Rerank** (`rerank`, default OFF): retrieval pulls a {@link RERANK_POOL_SIZE}
+ *    pool instead of `topK`, the model reads the passages, and the best `topK`
+ *    survive. Below-floor ({@link MIN_SIMILARITY}) candidates are dropped first.
+ *    Off by default because it is not chat-viable on current hardware: a
+ *    rerank-sized prompt measured 25–52s of prefill on the local 12–14B models.
+ *    Enable it for offline/quality-over-latency callers (the eval harness does).
+ *
  * Degrades to a no-op — returning `baseSystem` untouched — when the project has no
  * embedded chunks, when the query is blank, or when nothing at all was found. A
  * retrieval failure must never take down the chat, so errors are logged and swallowed.
@@ -598,12 +641,17 @@ export async function augmentSystemPrompt(args: {
   query: string;
   baseSystem?: string;
   topK?: number;
+  /** Prior conversation turns; enables follow-up condensation when provided. */
+  history?: ChatTurn[];
+  /** Rerank the candidate pool with the local model. Defaults to false — see above. */
+  rerank?: boolean;
 }): Promise<RagAugmentation> {
-  const { projectId, query, baseSystem, topK } = args;
+  const { projectId, query, baseSystem, topK, history, rerank = false } = args;
   const fallback: RagAugmentation = {
     system: baseSystem || undefined,
     sources: [],
     intent: "semantic",
+    retrievalQuery: query,
   };
 
   if (query.trim().length === 0) return fallback;
@@ -614,7 +662,18 @@ export async function augmentSystemPrompt(args: {
     const corpus = await getCorpusStats(projectId);
     if (corpus.chunkCount === 0) return fallback;
 
-    const { intent, facts, terms, sectionRefs } = classifyRagIntent(query);
+    // Also carries the Ollama URL the LLM passes below need.
+    const { keys } = await resolveProjectEmbeddingConfig(projectId);
+
+    const retrievalQuery = history?.length
+      ? await condenseQuery({ query, history, keys })
+      : query;
+
+    // Classify the *condensed* form: "what about unit 2?" only reveals its
+    // section reference once the conversation has been folded in.
+    const { intent, facts, terms, sectionRefs } = classifyRagIntent(retrievalQuery);
+
+    const finalTopK = Math.min(Math.max(Math.trunc(topK ?? DEFAULT_TOP_K), 1), MAX_TOP_K);
 
     const [factsContext, sources] = await Promise.all([
       intent === "semantic"
@@ -624,18 +683,27 @@ export async function augmentSystemPrompt(args: {
           ),
       intent === "aggregate"
         ? Promise.resolve<RetrievedChunk[]>([])
-        : retrieveChunks({ projectId, query, topK }),
+        : retrieveChunks({
+            projectId,
+            query: retrievalQuery,
+            topK: rerank ? RERANK_POOL_SIZE : finalTopK,
+          }).then((candidates) => {
+            const usable = candidates.filter((chunk) => chunk.similarity >= MIN_SIMILARITY);
+            return rerank
+              ? rerankChunks({ query: retrievalQuery, chunks: usable, topK: finalTopK, keys })
+              : usable;
+          }),
     ]);
 
     const ragContext = [factsContext, buildRagContext(sources, corpus)]
       .filter((block) => block.length > 0)
       .join("\n\n---\n\n");
 
-    if (ragContext.length === 0) return { ...fallback, intent };
+    if (ragContext.length === 0) return { ...fallback, intent, retrievalQuery };
 
     const system = baseSystem ? `${ragContext}\n\n---\n\n${baseSystem}` : ragContext;
 
-    return { system, sources, intent };
+    return { system, sources, intent, retrievalQuery };
   } catch (error) {
     // Retrieval is an enhancement; a failure here should degrade, not break, the chat.
     console.error("RAG retrieval failed, continuing without context:", error);

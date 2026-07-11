@@ -25,7 +25,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import { prisma } from "@/lib/prisma";
-import { MAX_TOP_K, retrieveChunks, type RetrievalMode } from "@/lib/rag";
+import { MAX_TOP_K, rerankProjectChunks, retrieveChunks, type RetrievalMode } from "@/lib/rag";
 
 /** Ranks at which recall is reported. Bounded by {@link MAX_TOP_K}. */
 const RECALL_KS = [1, 5, 10, MAX_TOP_K];
@@ -122,16 +122,15 @@ async function verifyGoldenSet(golden: GoldenSet, projectId: string): Promise<vo
   process.exitCode = missing === 0 ? 0 : 1;
 }
 
+/** `rerank` = hybrid retrieval followed by the local-LLM rerank pass. */
+type EvalMode = RetrievalMode | "rerank";
+
 interface ModeResult {
   ranks: (number | null)[];
   totalMs: number;
 }
 
-async function runMode(
-  golden: GoldenSet,
-  projectId: string,
-  mode: RetrievalMode
-): Promise<ModeResult> {
+async function runMode(golden: GoldenSet, projectId: string, mode: EvalMode): Promise<ModeResult> {
   const ranks: (number | null)[] = [];
   const started = Date.now();
 
@@ -141,9 +140,18 @@ async function runMode(
       projectId,
       query: question.question,
       topK: MAX_TOP_K,
-      mode,
+      mode: mode === "rerank" ? "hybrid" : mode,
     });
-    ranks.push(firstHitRank(retrieved.map((chunk) => chunk.content), question.expect));
+    const graded =
+      mode === "rerank"
+        ? await rerankProjectChunks({
+            projectId,
+            query: question.question,
+            chunks: retrieved,
+            topK: MAX_TOP_K,
+          })
+        : retrieved;
+    ranks.push(firstHitRank(graded.map((chunk) => chunk.content), question.expect));
   }
 
   return { ranks, totalMs: Date.now() - started };
@@ -163,8 +171,8 @@ function formatPercent(value: number): string {
 }
 
 async function runEval(golden: GoldenSet, projectId: string): Promise<void> {
-  const modes: RetrievalMode[] = ["vector", "hybrid"];
-  const results = new Map<RetrievalMode, ModeResult>();
+  const modes: EvalMode[] = ["vector", "hybrid", "rerank"];
+  const results = new Map<EvalMode, ModeResult>();
 
   for (const mode of modes) {
     console.log(`Running ${golden.questions.length} questions in mode "${mode}"…`);
@@ -174,7 +182,7 @@ async function runEval(golden: GoldenSet, projectId: string): Promise<void> {
   console.log("\nPer-question rank of first relevant chunk (lower is better, — = not in top " +
     `${MAX_TOP_K}):\n`);
   const idWidth = Math.max(...golden.questions.map((question) => question.id.length));
-  console.log(`${"question".padEnd(idWidth)}  vector  hybrid`);
+  console.log(`${"question".padEnd(idWidth)}  ${modes.map((mode) => mode.padEnd(6)).join("  ")}`);
   golden.questions.forEach((question, index) => {
     const cells = modes.map((mode) => String(results.get(mode)!.ranks[index] ?? "—").padEnd(6));
     console.log(`${question.id.padEnd(idWidth)}  ${cells.join("  ")}`);

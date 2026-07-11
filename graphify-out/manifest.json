@@ -40,8 +40,8 @@
     "hash": "d15c8627583c9b023846d41204a7f30f"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/app/api/chat/route.ts": {
-    "mtime": 1783658510.531226,
-    "hash": "9525db11cf6b47affeb240e4e5271e55"
+    "mtime": 1783752683.0370157,
+    "hash": "3a0412b6fd20186f6cb3b71f0b02ca5b"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/app/api/projects/route.ts": {
     "mtime": 1783527488.51326,
@@ -376,8 +376,8 @@
     "hash": "f2952d4643217f3365d04f7f83f4e19a"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/scripts/rag-eval.ts": {
-    "mtime": 1783737125.4749615,
-    "hash": "341084fa563057f0d5dc49dcf8929223"
+    "mtime": 1783752685.1335204,
+    "hash": "1f42b1e5a8f63894b09e156042980f83"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/scripts/rag-reingest.ts": {
     "mtime": 1783742738.1284657,
@@ -400,8 +400,12 @@
     "hash": "566be120d949de968e9e84b210684782"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/lib/rag.ts": {
-    "mtime": 1783747241.794631,
-    "hash": "c35361ac772d7d7b7716c29717c6e4c8"
+    "mtime": 1783752665.2725775,
+    "hash": "cdebe941c56e376b8a26b4e77fe889ab"
+  },
+  "/Users/sawissac/Documents/GitHub/chosen-one/lib/rag-llm.ts": {
+    "mtime": 1783752669.0716226,
+    "hash": "2ea3753ac31a722cc66f0709046edf2c"
   },
   "/Users/sawissac/Documents/GitHub/chosen-one/lib/utils.ts": {
     "mtime": 1783558730.4017723,

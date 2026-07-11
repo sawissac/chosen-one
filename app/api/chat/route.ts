@@ -48,7 +48,8 @@ function lastUserMessage(messages: ChatMessage[]): string {
  */
 export async function POST(req: Request) {
   try {
-    const { messages, projectId, provider, model, context, useRag, ragTopK } = await req.json();
+    const { messages, projectId, provider, model, context, useRag, ragTopK, ragRerank } =
+      await req.json();
 
     if (!projectId || !provider || !model) {
       return NextResponse.json(
@@ -86,6 +87,8 @@ export async function POST(req: Request) {
     );
 
     // Retrieval-augmented generation: fold knowledge-base chunks into the system prompt.
+    // History lets retrieval condense follow-ups ("what about unit 2?") into
+    // self-contained queries before embedding them.
     const { system, sources } =
       useRag === false
         ? { system: context || undefined, sources: [] }
@@ -93,7 +96,10 @@ export async function POST(req: Request) {
             projectId,
             query: lastUserMessage(chatMessages),
             baseSystem: context,
+            history: chatMessages,
             ...(typeof ragTopK === "number" ? { topK: ragTopK } : {}),
+            // Opt-in: local rerank costs tens of seconds on this hardware.
+            ...(ragRerank === true ? { rerank: true } : {}),
           });
 
     const result = await generateText({
