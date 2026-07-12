@@ -14,6 +14,16 @@ import { useState, useEffect } from "react";
 import { Pencil, Plus, Trash2, Check, X, KeyRound, ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -106,6 +116,7 @@ function GlobalKeysPanel() {
   const [deleteKeys] = useDeleteGlobalApiKeysMutation();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const [deleting, setDeleting] = useState<GlobalApiKeysDTO | null>(null);
 
   if (isLoading) {
     return (
@@ -115,10 +126,13 @@ function GlobalKeysPanel() {
     );
   }
 
-  const handleDelete = async (id: string, name: string) => {
+  /** Runs after the user confirms in the delete dialog. */
+  const confirmDelete = async () => {
+    if (!deleting) return;
     try {
-      await deleteKeys(id).unwrap();
-      toast.success(`"${name}" deleted`);
+      await deleteKeys(deleting.id).unwrap();
+      toast.success(`"${deleting.name}" deleted`);
+      setDeleting(null);
     } catch {
       toast.error("Failed to delete key set");
     }
@@ -144,7 +158,7 @@ function GlobalKeysPanel() {
                 key={k.id}
                 entry={k}
                 onEdit={() => setEditingId(k.id)}
-                onDelete={() => handleDelete(k.id, k.name)}
+                onDelete={() => setDeleting(k)}
               />
             ),
           )}
@@ -175,6 +189,30 @@ function GlobalKeysPanel() {
           New key set
         </Button>
       )}
+
+      <AlertDialog
+        open={deleting !== null}
+        onOpenChange={(open) => !open && setDeleting(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete “{deleting?.name}”?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently removes the key set. Projects using it lose
+              their provider keys. This cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmDelete}
+              className="bg-destructive text-white hover:bg-destructive/90"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

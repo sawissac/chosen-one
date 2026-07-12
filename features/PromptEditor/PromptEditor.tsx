@@ -10,7 +10,7 @@
  * hooks in `hooks/`.
  */
 import {
-  Sparkles,
+  NotebookPen,
   UserCircle2,
   PanelLeftClose,
   PanelLeftOpen,
@@ -165,9 +165,11 @@ function TopBar({
           )}
         </Button>
         <div className="flex size-6 items-center justify-center rounded-md bg-primary text-primary-foreground">
-          <Sparkles className="size-3.5" />
+          <NotebookPen className="size-3.5" />
         </div>
-        <span className="text-sm font-semibold">Prompt Editor</span>
+        <span className="text-sm font-semibold tracking-tight">
+          Notebook Studio
+        </span>
       </div>
       {projectName ? (
         <>

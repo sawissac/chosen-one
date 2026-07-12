@@ -31,6 +31,36 @@ export async function GET(_request: Request, { params }: { params: Params }) {
 }
 
 /**
+ * PATCH /api/rag/documents/[id] — rename a document.
+ *
+ * Only `title` is mutable; content and chunks are fixed once embedded, so a
+ * content change means re-ingesting. Returns the list DTO shape (with
+ * `chunkCount`) so the client cache can be refreshed from the response.
+ *
+ * Body: { title }
+ */
+export async function PATCH(request: Request, { params }: { params: Params }) {
+  try {
+    const { id } = await params;
+    const { title } = (await request.json()) ?? {};
+
+    if (typeof title !== "string" || title.trim().length === 0) {
+      return apiError("`title` is required");
+    }
+
+    const { _count, ...document } = await prisma.document.update({
+      where: { id },
+      data: { title: title.trim() },
+      include: { _count: { select: { chunks: true } } },
+    });
+
+    return apiSuccess({ ...document, chunkCount: _count.chunks });
+  } catch (error) {
+    return apiErrorFromException(error);
+  }
+}
+
+/**
  * DELETE /api/rag/documents/[id] — delete a document.
  *
  * Its chunks (and their embeddings) are removed by the `onDelete: Cascade`

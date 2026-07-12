@@ -17,7 +17,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Chosen One — Prompt Editor",
+  title: "Chosen One — Notebook Studio",
   description: "Node-based prompt editor with live combine and chat.",
 };
 

@@ -23,13 +23,22 @@ export function gridPosition(index: number): { x: number; y: number } {
  * order for a stable, deterministic result. Any leftover nodes from an
  * accidental cycle are appended so nothing is silently dropped.
  *
+ * A single prompt needs no connections: with no edges and exactly one prompt,
+ * that prompt is the whole graph and is returned as-is. Multiple unconnected
+ * prompts stay ambiguous (no defined order), so they still combine to nothing.
+ *
  * Returns the flattened visit order and the merged, role-labelled markdown.
  */
 export function combinePrompts(
   prompts: PromptDTO[],
   edges: FlowEdgeState[],
 ): { ids: string[]; text: string } {
-  if (edges.length === 0) return { ids: [], text: "" };
+  if (edges.length === 0) {
+    if (prompts.length === 1) {
+      return { ids: [prompts[0].id], text: promptSegment(prompts[0]) };
+    }
+    return { ids: [], text: "" };
+  }
 
   const byId = new Map(prompts.map((p) => [p.id, p]));
   const rank = new Map(prompts.map((p, i) => [p.id, i])); // stable tie-break
@@ -81,8 +90,13 @@ export function combinePrompts(
   const text = ordered
     .map((id) => byId.get(id))
     .filter((p): p is PromptDTO => Boolean(p))
-    .map((p) => `## ${p.role} · ${p.title}\n\n${p.content}`)
+    .map(promptSegment)
     .join("\n\n---\n\n");
 
   return { ids: ordered, text };
+}
+
+/** One prompt rendered as a role-labelled markdown segment of the combined text. */
+function promptSegment(prompt: PromptDTO): string {
+  return `## ${prompt.role} · ${prompt.title}\n\n${prompt.content}`;
 }

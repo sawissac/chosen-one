@@ -31,6 +31,7 @@ import type {
   DocumentDTO,
   DocumentDetailDTO,
   IngestDocumentInput,
+  RenameDocumentInput,
   RetrieveChunksInput,
   RetrievedChunkDTO,
 } from "@/types/rag";
@@ -256,6 +257,19 @@ export const promptApi = createApi({
         { type: "Project", id: projectId },
       ],
     }),
+    /** Rename a document; its chunks and embeddings are untouched. */
+    renameDocument: build.mutation<DocumentDTO, RenameDocumentInput>({
+      query: ({ id, title }) => ({
+        url: API.document(id),
+        method: "PATCH",
+        body: { title },
+      }),
+      transformResponse: unwrap<DocumentDTO>,
+      invalidatesTags: (_r, _e, { id, projectId }) => [
+        { type: "Document", id },
+        { type: "Document", id: `LIST-${projectId}` },
+      ],
+    }),
     /** Delete a document; its chunks and embeddings cascade away. */
     deleteDocument: build.mutation<{ id: string }, { id: string; projectId: string }>({
       query: ({ id }) => ({ url: API.document(id), method: "DELETE" }),
@@ -310,6 +324,7 @@ export const {
   useGetDocumentsQuery,
   useGetDocumentQuery,
   useIngestDocumentMutation,
+  useRenameDocumentMutation,
   useDeleteDocumentMutation,
   useRetrieveChunksMutation,
   useGetProfileQuery,

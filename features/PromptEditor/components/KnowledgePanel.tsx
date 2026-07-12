@@ -3,7 +3,7 @@
 /**
  * KnowledgePanel — manages the project's RAG knowledge base.
  *
- * Lists the embedded documents, adds new ones, and deletes them. Also exposes a
+ * Lists the embedded documents, adds new ones, renames, and deletes them. Also exposes a
  * "test retrieval" box that runs the same similarity search the chat performs,
  * so retrieval quality can be inspected without sending a chat turn.
  *
@@ -13,6 +13,7 @@ import {
   BookText,
   FileText,
   Loader2,
+  Pencil,
   Plus,
   Search,
   Settings2,
@@ -21,8 +22,25 @@ import {
 import { useState } from "react";
 import { toast } from "sonner";
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -53,21 +71,49 @@ export function KnowledgePanel({ projectId }: { projectId: string | null }) {
     documents,
     chunkCount,
     isLoading,
+    renameDocument,
     deleteDocument,
     retrieveChunks,
+    isRenaming,
     isRetrieving,
   } = useDocuments(projectId);
 
   const [addOpen, setAddOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [renaming, setRenaming] = useState<DocumentDTO | null>(null);
+  const [renameTitle, setRenameTitle] = useState("");
+  const [deleting, setDeleting] = useState<DocumentDTO | null>(null);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<RetrievedChunkDTO[] | null>(null);
 
-  const handleDelete = async (document: DocumentDTO) => {
+  /** Opens the rename dialog pre-filled with the document's current title. */
+  const startRename = (document: DocumentDTO) => {
+    setRenameTitle(document.title);
+    setRenaming(document);
+  };
+
+  const handleRename = async () => {
+    const title = renameTitle.trim();
+    if (!renaming || title.length === 0 || isRenaming) return;
     try {
-      await deleteDocument(document.id);
+      await renameDocument(renaming.id, title);
+      // Retrieval results carry the old documentTitle — drop them.
       setResults(null);
-      toast.success(`"${document.title}" deleted`);
+      toast.success(`Renamed to "${title}"`);
+      setRenaming(null);
+    } catch (error) {
+      toast.error(getApiErrorMessage(error) ?? "Failed to rename document");
+    }
+  };
+
+  /** Runs after the user confirms in the delete dialog. */
+  const confirmDelete = async () => {
+    if (!deleting) return;
+    try {
+      await deleteDocument(deleting.id);
+      setResults(null);
+      toast.success(`"${deleting.title}" deleted`);
+      setDeleting(null);
     } catch (error) {
       toast.error(getApiErrorMessage(error) ?? "Failed to delete document");
     }
@@ -198,12 +244,97 @@ export function KnowledgePanel({ projectId }: { projectId: string | null }) {
               <DocumentRow
                 key={document.id}
                 document={document}
-                onDelete={() => handleDelete(document)}
+                onRename={() => startRename(document)}
+                onDelete={() => setDeleting(document)}
               />
             ))
           )}
         </div>
       </ScrollArea>
+
+      {/* Confirm document delete */}
+      <AlertDialog
+        open={deleting !== null}
+        onOpenChange={(open) => !open && setDeleting(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete “{deleting?.title}”?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently removes the document and its{" "}
+              {deleting?.chunkCount ?? 0} embedded{" "}
+              {deleting?.chunkCount === 1 ? "chunk" : "chunks"}. This cannot be
+              undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmDelete}
+              className="bg-destructive text-white hover:bg-destructive/90"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Rename document */}
+      <Dialog open={renaming !== null} onOpenChange={(open) => !open && setRenaming(null)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Pencil className="size-4" />
+              Rename document
+            </DialogTitle>
+            <DialogDescription>
+              Only the title changes — chunks and embeddings stay as they are.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="flex flex-col gap-4 pt-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              handleRename();
+            }}
+          >
+            <Input
+              autoFocus
+              value={renameTitle}
+              onChange={(event) => setRenameTitle(event.target.value)}
+              placeholder="Document title"
+              className="h-8 text-sm"
+              aria-label="Document title"
+            />
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setRenaming(null)}
+                disabled={isRenaming}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={renameTitle.trim().length === 0 || isRenaming}
+                className="gap-1.5"
+              >
+                {isRenaming ? (
+                  <>
+                    <Loader2 className="size-3.5 animate-spin" />
+                    Renaming…
+                  </>
+                ) : (
+                  "Rename"
+                )}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <AddDocumentDialog open={addOpen} onOpenChange={setAddOpen} projectId={projectId} />
       <EmbeddingSettingsDialog
@@ -215,12 +346,14 @@ export function KnowledgePanel({ projectId }: { projectId: string | null }) {
   );
 }
 
-/** One document row: title, chunk count, source, and a delete action. */
+/** One document row: title, chunk count, source, and rename/delete actions. */
 function DocumentRow({
   document,
+  onRename,
   onDelete,
 }: {
   document: DocumentDTO;
+  onRename: () => void;
   onDelete: () => void;
 }) {
   return (
@@ -239,6 +372,15 @@ function DocumentRow({
         </p>
       </div>
 
+      <Button
+        size="icon"
+        variant="ghost"
+        className={cn(ROW_ACTION_CLASS, "text-muted-foreground")}
+        onClick={onRename}
+        aria-label={`Rename ${document.title}`}
+      >
+        <Pencil className="size-3.5" />
+      </Button>
       <Button
         size="icon"
         variant="ghost"

@@ -15,6 +15,7 @@ import {
   useDeleteDocumentMutation,
   useGetDocumentsQuery,
   useIngestDocumentMutation,
+  useRenameDocumentMutation,
   useRetrieveChunksMutation,
 } from "@/stores/services/promptApi";
 import type { DocumentDTO, IngestDocumentInput, RetrieveChunksInput } from "@/types/rag";
@@ -30,6 +31,7 @@ export function useDocuments(projectId: string | null) {
   } = useGetDocumentsQuery(projectId ?? skipToken);
 
   const [ingestMutation, ingestState] = useIngestDocumentMutation();
+  const [renameMutation, renameState] = useRenameDocumentMutation();
   const [deleteMutation, deleteState] = useDeleteDocumentMutation();
   const [retrieveMutation, retrieveState] = useRetrieveChunksMutation();
 
@@ -49,6 +51,11 @@ export function useDocuments(projectId: string | null) {
       if (!projectId) return Promise.reject(new Error("No project selected"));
       return ingestMutation({ ...input, projectId }).unwrap();
     },
+    /** Rename a document; its chunks and embeddings are untouched. */
+    renameDocument: (id: string, title: string) => {
+      if (!projectId) return Promise.reject(new Error("No project selected"));
+      return renameMutation({ id, projectId, title }).unwrap();
+    },
     /** Delete a document; its chunks cascade away. */
     deleteDocument: (id: string) => {
       if (!projectId) return Promise.reject(new Error("No project selected"));
@@ -61,6 +68,7 @@ export function useDocuments(projectId: string | null) {
     },
 
     isIngesting: ingestState.isLoading,
+    isRenaming: renameState.isLoading,
     isDeleting: deleteState.isLoading,
     isRetrieving: retrieveState.isLoading,
   };

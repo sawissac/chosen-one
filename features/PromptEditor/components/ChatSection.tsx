@@ -76,6 +76,17 @@ interface ChatMessage {
   text: string;
   /** Knowledge-base chunks the server injected to produce this reply. */
   sources?: RetrievedChunkDTO[];
+  /** How long the model took to produce this reply (assistant messages only). */
+  durationMs?: number;
+}
+
+/** Formats a millisecond duration as "8s" or "1m 12s" for display. */
+function formatDuration(ms: number): string {
+  const totalSeconds = Math.round(ms / 1000);
+  if (totalSeconds < 60) return `${totalSeconds}s`;
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}m ${seconds}s`;
 }
 
 type Provider = "google" | "openrouter" | "ollama";
@@ -90,6 +101,39 @@ function ThinkingDots() {
       <span />
       <span />
       <span />
+    </span>
+  );
+}
+
+/**
+ * Live elapsed-time counter shown while a reply is in-flight, so the user can
+ * see how long the model has been working (local models can take a minute).
+ *
+ * @param startedAt - Epoch ms when the request was sent.
+ * @param typicalMs - Duration of the previous reply, shown as a rough estimate
+ *   ("~50s expected") until the counter passes it. Omitted on the first send.
+ */
+function ElapsedTimer({
+  startedAt,
+  typicalMs,
+}: {
+  startedAt: number;
+  typicalMs?: number;
+}) {
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [startedAt]);
+
+  const elapsed = Math.max(0, now - startedAt);
+  const showEstimate = typicalMs !== undefined && elapsed < typicalMs;
+
+  return (
+    <span className="text-[10px] tabular-nums text-muted-foreground">
+      {formatDuration(elapsed)}
+      {showEstimate && ` · ~${formatDuration(typicalMs)} expected`}
     </span>
   );
 }
@@ -203,6 +247,8 @@ export function ChatSection({ projectId }: { projectId: string | null }) {
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  /** Epoch ms when the in-flight request was sent (null when idle). */
+  const [requestStartedAt, setRequestStartedAt] = useState<number | null>(null);
   const [input, setInput] = useState("");
   /** Assistant reply currently being saved as a prompt (null = dialog closed). */
   const [savingMessage, setSavingMessage] = useState<ChatMessage | null>(null);
@@ -303,7 +349,11 @@ export function ChatSection({ projectId }: { projectId: string | null }) {
     [prompts, edges],
   );
 
-  const contextLabel = combined.text ? "Combined Prompt" : "No prompt context";
+  const contextLabel = combined.text
+    ? combined.ids.length === 1
+      ? "Prompt"
+      : "Combined Prompt"
+    : "No prompt context";
 
   /** Retrieval only runs when the user wants it AND there is something to retrieve. */
   const ragActive = useRag && hasKnowledgeBase;
@@ -333,6 +383,8 @@ export function ChatSection({ projectId }: { projectId: string | null }) {
 
     setMessages((prev) => [...prev, userMessage]);
     setIsLoading(true);
+    const startedAt = Date.now();
+    setRequestStartedAt(startedAt);
 
     // Build the messages array the API expects (role + content pairs).
     const apiMessages = [...messages, userMessage].map((m) => ({
@@ -365,6 +417,7 @@ export function ChatSection({ projectId }: { projectId: string | null }) {
         role: "assistant",
         text: data.text ?? "",
         sources: data.sources ?? [],
+        durationMs: Date.now() - startedAt,
       };
 
       setMessages((prev) => [...prev, assistantMessage]);
@@ -372,8 +425,20 @@ export function ChatSection({ projectId }: { projectId: string | null }) {
       toast.error(err.message || "An error occurred");
     } finally {
       setIsLoading(false);
+      setRequestStartedAt(null);
     }
   };
+
+  /** Duration of the most recent reply — rough estimate for the next one. */
+  const lastReplyDurationMs = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const duration = messages[i].durationMs;
+      if (messages[i].role === "assistant" && duration !== undefined) {
+        return duration;
+      }
+    }
+    return undefined;
+  }, [messages]);
 
   return (
     <div className="flex h-full flex-col">
@@ -563,6 +628,11 @@ export function ChatSection({ projectId }: { projectId: string | null }) {
                     </div>
                     {m.role === "assistant" ? (
                       <div className="flex flex-col gap-1.5">
+                        {m.durationMs !== undefined && (
+                          <span className="px-1 text-[10px] tabular-nums text-muted-foreground">
+                            Replied in {formatDuration(m.durationMs)}
+                          </span>
+                        )}
                         <SaveToPromptButton
                           disabled={!projectId || !m.text.trim()}
                           hasProject={projectId !== null}
@@ -588,8 +658,14 @@ export function ChatSection({ projectId }: { projectId: string | null }) {
                       <Bot className="size-3.5" />
                     )}
                   </div>
-                  <div className="max-w-[85%] rounded-lg border bg-card px-3 py-2 text-sm">
+                  <div className="flex max-w-[85%] items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm">
                     <ThinkingDots />
+                    {requestStartedAt !== null && (
+                      <ElapsedTimer
+                        startedAt={requestStartedAt}
+                        typicalMs={lastReplyDurationMs}
+                      />
+                    )}
                   </div>
                 </div>
               )}

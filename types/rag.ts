@@ -57,6 +57,14 @@ export interface IngestDocumentInput {
   sourceType?: DocumentSourceType;
 }
 
+/** Payload for renaming a document (`PATCH /api/rag/documents/:id`). */
+export interface RenameDocumentInput {
+  id: string;
+  /** Owning project — used to invalidate that project's document list. */
+  projectId: string;
+  title: string;
+}
+
 /** Payload for semantic search (`POST /api/rag/retrieve`). */
 export interface RetrieveChunksInput {
   projectId: string;

@@ -7,10 +7,20 @@
  * Empty until at least two nodes are connected.
  */
 import { Copy, GitMerge, Unlink } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { Markdown } from "@/components/customs/Markdown";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useConnections } from "@/hooks/useConnections";
@@ -37,8 +47,12 @@ export function CombinedSection({ projectId }: { projectId: string | null }) {
     }
   };
 
+  const [confirmingClear, setConfirmingClear] = useState(false);
+
+  /** Runs after the user confirms in the clear-links dialog. */
   const clearLinks = () => {
     clearAll();
+    setConfirmingClear(false);
     toast.success("Connections cleared");
   };
 
@@ -52,7 +66,7 @@ export function CombinedSection({ projectId }: { projectId: string | null }) {
             size="sm"
             variant="ghost"
             className="h-7 gap-1 px-2 text-muted-foreground"
-            onClick={clearLinks}
+            onClick={() => setConfirmingClear(true)}
             disabled={!hasLinks}
           >
             <Unlink className="size-4" />
@@ -88,6 +102,29 @@ export function CombinedSection({ projectId }: { projectId: string | null }) {
           </p>
         </div>
       )}
+
+      <AlertDialog open={confirmingClear} onOpenChange={setConfirmingClear}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Clear {edges.length} {edges.length === 1 ? "connection" : "connections"}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              This removes every link between nodes on the canvas. The prompts
+              themselves are kept.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={clearLinks}
+              className="bg-destructive text-white hover:bg-destructive/90"
+            >
+              Clear
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
