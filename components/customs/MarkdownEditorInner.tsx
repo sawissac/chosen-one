@@ -11,6 +11,7 @@ import {
   BoldItalicUnderlineToggles,
   CreateLink,
   headingsPlugin,
+  InsertTable,
   InsertThematicBreak,
   linkDialogPlugin,
   linkPlugin,
@@ -20,6 +21,7 @@ import {
   MDXEditor,
   quotePlugin,
   Separator,
+  tablePlugin,
   thematicBreakPlugin,
   toolbarPlugin,
   UndoRedo,
@@ -57,6 +59,7 @@ export default function MarkdownEditorInner({
         thematicBreakPlugin(),
         linkPlugin(),
         linkDialogPlugin(),
+        tablePlugin(),
         markdownShortcutPlugin(),
         toolbarPlugin({
           toolbarContents: () => (
@@ -69,6 +72,7 @@ export default function MarkdownEditorInner({
               <ListsToggle />
               <Separator />
               <CreateLink />
+              <InsertTable />
               <InsertThematicBreak />
             </>
           ),

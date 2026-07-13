@@ -10,6 +10,7 @@
  * hooks in `hooks/`.
  */
 import {
+  BadgeInfo,
   NotebookPen,
   UserCircle2,
   PanelLeftClose,
@@ -40,9 +41,11 @@ import {
 } from "@/lib/promptEditorPersistence";
 import { useGetProfileQuery } from "@/stores/services/promptApi";
 
+import { AboutDialog } from "./components/AboutDialog";
 import { FlowCanvas } from "./components/FlowCanvas";
 import { InspectorPanel } from "./components/InspectorPanel";
 import { ProjectPanel } from "./components/ProjectPanel";
+import { StatusIndicator } from "./components/StatusIndicator";
 
 export function PromptEditor() {
   const { selectedProject, selectedProjectId } = useProjects();
@@ -137,6 +140,11 @@ export function PromptEditor() {
   );
 }
 
+/**
+ * Slim top bar: sidebar toggle, app identity, active project badge, live
+ * service status dots (Postgres + Ollama), the About dialog trigger
+ * (features + keyboard shortcuts) and the user avatar.
+ */
 function TopBar({
   projectName,
   avatarSeed,
@@ -148,6 +156,8 @@ function TopBar({
   isLeftCollapsed: boolean;
   onToggleLeft: () => void;
 }) {
+  const [aboutOpen, setAboutOpen] = useState(false);
+
   return (
     <header className="flex h-12 shrink-0 items-center gap-3 border-b bg-card px-3">
       <div className="flex items-center gap-2">
@@ -180,8 +190,19 @@ function TopBar({
         </>
       ) : null}
 
-      {/* User avatar — right-aligned */}
-      <div className="ml-auto">
+      {/* Service status + About + user avatar — right-aligned */}
+      <div className="ml-auto flex items-center gap-2">
+        <StatusIndicator />
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-8 text-muted-foreground hover:text-foreground"
+          onClick={() => setAboutOpen(true)}
+          aria-label="About Notebook Studio — features and keyboard shortcuts"
+        >
+          <BadgeInfo className="size-4" />
+        </Button>
+        <AboutDialog open={aboutOpen} onOpenChange={setAboutOpen} />
         {avatarSeed ? (
           <NiceAvatar
             style={{ width: 30, height: 30 }}

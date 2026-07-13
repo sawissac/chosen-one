@@ -21,6 +21,9 @@ export const API = {
 
   profile: "/api/profile",
 
+  /** Live service health (Postgres + Ollama). */
+  health: "/api/health",
+
   /** RAG knowledge base. */
   documents: "/api/rag/documents",
   documentsByProject: (projectId: string) =>

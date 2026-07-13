@@ -372,6 +372,35 @@
   font-size: 0.875rem;
 }
 
+/* Table editor chrome: the row/column "…" handles, add-row/column buttons and
+   their tool cells ship oversized upstream and also pick up the `.md-body th`
+   header styling (grey fill, borders, padding). Strip that and shrink the
+   controls so the chrome doesn't dwarf the table content. */
+.mdxeditor-root [class*="_tableEditor_"] [class*="_toolCell_"],
+.mdxeditor-root [class*="_tableEditor_"] th[data-tool-cell],
+.mdxeditor-root [class*="_tableEditor_"] thead th,
+.mdxeditor-root [class*="_tableEditor_"] tfoot th,
+.mdxeditor-root [class*="_tableEditor_"] tfoot td {
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+.mdxeditor-root [class*="_tableColumnEditorTrigger_"],
+.mdxeditor-root [class*="_tableRowEditorTrigger_"],
+.mdxeditor-root [class*="_addRowButton_"],
+.mdxeditor-root [class*="_addColumnButton_"],
+.mdxeditor-root [class*="_tableEditor_"] [class*="_iconButton_"] {
+  padding: 0.125rem;
+}
+.mdxeditor-root [class*="_tableColumnEditorTrigger_"] svg,
+.mdxeditor-root [class*="_tableRowEditorTrigger_"] svg,
+.mdxeditor-root [class*="_addRowButton_"] svg,
+.mdxeditor-root [class*="_addColumnButton_"] svg,
+.mdxeditor-root [class*="_tableEditor_"] [class*="_iconButton_"] svg {
+  width: 1rem;
+  height: 1rem;
+}
+
 /* ---------------------------------------------------------------------------
    ThinkingDots — animated ellipsis shown while AI is generating a response.
    Three dots stagger-bounce using transform/opacity only (no layout thrash).

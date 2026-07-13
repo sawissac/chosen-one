@@ -1,6 +1,6 @@
 # Project Structure — File Placement Rules
 
-Last updated: 2026-07-10
+Last updated: 2026-07-13
 
 Where each file type lives. Next.js 16 App Router + TypeScript + Tailwind v4.
 
@@ -68,6 +68,7 @@ Rule: `page.tsx` is a thin shell that mounts one feature. No markup, no fetching
 - `app/api/keys/global/[id]/route.ts` — global key-set PATCH/DELETE
 - `app/api/chat/route.ts` — AI chat (resolves keys via ProjectApiKeys→GlobalApiKeys FK, non-streaming with thinking animation; when `useRag`, classifies the query and injects retrieved chunks, exact SQL corpus facts, or both)
 - `app/api/profile/route.ts` — profile GET/PATCH (upserts and updates global profile config like avatar seeds)
+- `app/api/health/route.ts` — live service health: probes Postgres (`SELECT 1`) and Ollama (`/api/version`) in parallel; always 200, per-service `{ ok, latencyMs, error? }` in the body
 - `app/api/rag/documents/route.ts` — knowledge-base document list + ingest (chunk → embed → pgvector)
 - `app/api/rag/documents/[id]/route.ts` — document GET (with chunks) / DELETE (cascades to chunks)
 - `app/api/rag/documents/[id]/sections/route.ts` — (re)parse a document's heading outline; backfills documents ingested before `Document.sections` existed
@@ -106,7 +107,11 @@ See **@features.md** for the full feature-building rules.
   `InspectorPanel`, `PromptTabsSection`, `PromptEditorSection`,
   `CombinedSection`, `ChatSection`, `KnowledgePanel`, `ProjectFormDialog`,
   `ApiKeysDialog`, `AddDocumentDialog`, `AvatarPickerDialog`,
-  `EmbeddingSettingsDialog`, `SavePromptDialog`).
+  `EmbeddingSettingsDialog`, `SavePromptDialog`, `AboutDialog`,
+  `StatusIndicator` — top-bar live Postgres/Ollama status dots polling
+  `/api/health`).
+  `AboutDialog` (opened from the top bar's info button) shows the app's
+  feature list and keyboard shortcuts from `constants/app-info.ts`.
   `SavePromptDialog` turns an assistant chat reply into a prompt node
   (title auto-derived, role + content editable) and opens it in the center tab.
 
@@ -279,6 +284,11 @@ Rule: never hardcode route strings in JSX — use `Routes.X`. Use `.tsx` only wh
   `IN_FLIGHT_SUMMARY_STATUSES`
 - `constants/prompt-editor.ts` — right-panel sections, prompt roles, node sizing,
   localStorage keys, `PROMPT_TITLE_MAX_LENGTH`, `SAVED_REPLY_DEFAULT_ROLE`
+- `constants/app-info.ts` — About-dialog catalogs: `APP_FEATURES` (grouped
+  capability list) and `KEYBOARD_SHORTCUTS` (grouped shortcut list). Update
+  when a feature or shortcut is added/changed.
+- `constants/health.ts` — status-checker tuning: `HEALTH_POLL_INTERVAL_MS`,
+  `OLLAMA_HEALTH_TIMEOUT_MS`
 
 ---
 
@@ -298,6 +308,7 @@ Rule: feature-only types co-locate with component.
 - `types/rag.ts` — knowledge-base DTOs (`DocumentDTO`, `DocumentDetailDTO`,
   `RetrievedChunkDTO`, `SummaryStatus`, `SummarizeDocumentInput`). Mirrors the
   `/api/rag/*` envelopes.
+- `types/health.ts` — `/api/health` DTOs (`HealthDTO`, `ServiceHealthDTO`)
 
 ---
 

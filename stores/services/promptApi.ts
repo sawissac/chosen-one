@@ -27,6 +27,7 @@ import type {
   UpdateProjectInput,
   UpdatePromptInput,
 } from "@/types/prompt-editor";
+import type { HealthDTO } from "@/types/health";
 import type {
   DocumentDTO,
   DocumentDetailDTO,
@@ -286,6 +287,17 @@ export const promptApi = createApi({
       transformResponse: unwrap<RetrievedChunkDTO[]>,
     }),
 
+    /* Health ------------------------------------------------------------ */
+    /**
+     * Live Postgres + Ollama status. Consumers poll via `pollingInterval`
+     * (see StatusIndicator); the endpoint always returns 200 with per-service
+     * state in the body, so `isError` only means the app server is down.
+     */
+    getHealth: build.query<HealthDTO, void>({
+      query: () => API.health,
+      transformResponse: unwrap<HealthDTO>,
+    }),
+
     /* Profile ---------------------------------------------------------- */
     /** Fetch the singleton Profile (creates it if absent). */
     getProfile: build.query<ProfileDTO, void>({
@@ -327,6 +339,7 @@ export const {
   useRenameDocumentMutation,
   useDeleteDocumentMutation,
   useRetrieveChunksMutation,
+  useGetHealthQuery,
   useGetProfileQuery,
   useUpdateProfileMutation,
 } = promptApi;
